@@ -55,3 +55,7 @@ CI (GitHub Actions) runs all levels on every push.
 
 Spring Boot Actuator health (including Camel route status), Micrometer metrics for every route
 (exchanges, failures, processing time) in Prometheus format.
+
+Metrics are **pulled**: Prometheus scrapes `/actuator/prometheus` every 15–30 s. claimbridge needs no
+address or credentials of the monitoring system, and a failed scrape is itself an alert signal.
+Distributed traces pushed over OTLP to an OpenTelemetry Collector are a possible later extension.

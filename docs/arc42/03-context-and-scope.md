@@ -25,5 +25,6 @@ authentication of partners (handled by an API gateway in front of claimbridge).
 | Broker → claimbridge | CSV (UTF-8, `;` separator, header row) in an inbox folder | Processed files move to `.done`, broken files to `.error` |
 | claimbridge → PolicyCore | SOAP 1.1 over HTTPS, WSDL-first | Operation `GetPolicy`; fault `PolicyNotFound` |
 | claimbridge → Kafka | Kafka protocol, JSON values, key = claim ID | At-least-once delivery, consumers must be idempotent |
+| Consumers → Kafka | Kafka protocol | Downstream systems poll their topics; claimbridge does not call them |
 | claimbridge → PostgreSQL | JDBC | Claims, duplicate-check keys, audit, summaries |
-| Monitoring → claimbridge | HTTP, Spring Boot Actuator, Prometheus format | `/actuator/health`, `/actuator/prometheus` |
+| Monitoring → claimbridge | HTTP pull (scrape), Spring Boot Actuator, Prometheus format | Prometheus calls `/actuator/prometheus`; `/actuator/health` for liveness and readiness |

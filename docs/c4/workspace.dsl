@@ -45,9 +45,9 @@ workspace "claimbridge" "Insurance claims integration hub" {
         claimbridge.app.fileIntake -> claimbridge.app.batchSummary "Reports row outcome"
         claimbridge.app.batchSummary -> claimbridge.db "Writes summary" "JDBC"
         claimbridge.app.publisher -> kafka "Publishes claim events" "Kafka"
-        kafka -> claimsHandling "Delivers claims.accepted"
-        kafka -> reviewWorkbench "Delivers claims.review"
-        monitoring -> claimbridge.app "Scrapes health and metrics" "HTTP"
+        claimsHandling -> kafka "Consumes claims.accepted" "Kafka"
+        reviewWorkbench -> kafka "Consumes claims.review" "Kafka"
+        monitoring -> claimbridge.app "Scrapes metrics and health (pull)" "HTTP GET /actuator/prometheus"
 
         deploymentEnvironment "Local" {
             deploymentNode "Developer machine" "" "Docker Compose" {
