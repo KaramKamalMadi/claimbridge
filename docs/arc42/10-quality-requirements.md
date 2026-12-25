@@ -14,7 +14,7 @@
 | ID | Scenario (source → stimulus → response → measure) |
 |----|---------------------------------------------------|
 | R1 | A partner sends the same claim twice within a week → claimbridge publishes one event → exactly one event per `(source, externalReference)`. |
-| R2 | A broker file has 1,000 rows, 3 of them invalid → 997 continue, 3 go to `claims.rejected` → the summary shows 1,000 read, 3 rejected; no row is missing. |
+| R2 | A broker file has 1,000 rows, 3 of them invalid → 997 continue, 3 go to `claims.rejected` → the summary shows 1,000 read and accepted + review + rejected + duplicate = 1,000; no row is missing. |
 | R3 | claimbridge is restarted in the middle of a file → the file is processed again after restart → no duplicate events (R1) and no lost rows. |
 | S1 | PolicyCore does not answer for 10 minutes → claims keep being accepted at intake and go to review → no claim fails because of PolicyCore; intake latency stays below 5 s. |
 | S2 | PolicyCore is back → the circuit breaker closes again → normal enrichment within 60 s without restart. |

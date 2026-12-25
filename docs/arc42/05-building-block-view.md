@@ -19,12 +19,28 @@
 | REST intake route | Accepts `POST /claims`, translates partner JSON to `Claim`, answers with the claim ID. | REST DSL, `direct:` route |
 | Batch intake route | Polls the inbox, reads CSV, splits into rows, translates each row to `Claim`. | `file:`, CSV data format, Splitter |
 | Validation | Mandatory fields, amount > 0, loss date not in the future. | Spring bean called from the route |
-| Duplicate check | Lets a claim through only once per source and external reference. | Idempotent Consumer, JDBC repository |
+| Duplicate check | Lets a claim through only once per source and external reference; reports duplicate batch rows to the batch summary. | Idempotent Consumer, JDBC repository |
 | Policy enrichment | Calls PolicyCore `GetPolicy`, merges the result into the claim. | Content Enricher, CXF, Resilience4j |
 | Claim router | Applies the routing rules from [1.1](01-introduction-and-goals.md). | Content-Based Router (`choice()`) |
-| Event publisher | Publishes the claim with its outcome to the topic of the outcome. | `kafka:` endpoint |
-| Audit | Stores a copy of every claim and outcome without slowing the main flow. | Wire Tap |
-| Batch summary | Counts outcomes per file and stores one summary when the file is complete. | Aggregator |
+| Event publisher | Publishes the claim to the topic of its outcome; the single point every accepted, review and rejected claim passes. Reports the outcome of batch rows to the batch summary. | `kafka:` endpoint |
+| Audit | Stores a copy of every published claim and outcome without slowing the main flow. | Wire Tap from the publisher |
+| Batch summary | Collects the final outcome of every row of a file, correlated by file name; when all rows are reported, writes the counts. | Aggregator |
+
+The claim flows through the components as a **pipeline**: every component hands the claim to the next
+one, and only the last steps (event publisher, duplicate check) report to the batch summary, so the
+summary only ever sees final outcomes.
+
+How the batch summary knows a file is complete: the batch intake route sets two headers on every row,
+`batchId` (file name) and `batchSize` (number of rows). The Aggregator correlates on `batchId` and
+completes when it has received `batchSize` outcomes, with a completion timeout as a safety net:
+
+```java
+from("direct:batch-outcome")
+    .aggregate(header("batchId"), new OutcomeCountStrategy())
+        .completionSize(header("batchSize"))
+        .completionTimeout(Duration.ofMinutes(10).toMillis())
+    .bean(BatchSummaryWriter.class);
+```
 
 Planned packages (by feature, not by layer):
 

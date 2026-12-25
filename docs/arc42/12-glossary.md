@@ -13,5 +13,6 @@
 | EIP | Enterprise Integration Patterns (Hohpe, Woolf); Camel implements them. |
 | Route | A Camel flow from one endpoint through processing steps to other endpoints. |
 | Idempotent consumer | Pattern that processes a message only once, using a stored key. |
+| Aggregator | Pattern that collects related messages (here: all row outcomes of one file) and combines them into one. |
 | Dead Letter Channel | Where messages go that could not be processed after retries. |
 | Correlation ID | ID that links all logs, events and audit entries of one claim. |

@@ -35,24 +35,28 @@ sequenceDiagram
     participant I as Broker inbox
     participant B as Batch intake
     participant V as Validation
+    participant P as Event publisher
     participant K as Kafka
     participant S as Batch summary
+    participant DB as Database
     B->>I: poll, read claims-2026-12-24.csv
-    B->>B: split into rows
+    B->>B: split into rows, set batchId and batchSize
     loop every row
         B->>V: Claim
         alt valid
-            V->>V: continue as in 6.1
-        else invalid (e.g. amount missing)
-            V->>K: claims.rejected (reason MISSING_AMOUNT, row 7)
+            V->>P: continues as in 6.1, router sends claim with outcome
+        else invalid (e.g. amount missing, row 7)
+            V->>P: claim as rejected (reason MISSING_AMOUNT)
         end
-        B->>S: row outcome
+        P->>K: claims.accepted / claims.review / claims.rejected
+        P->>S: final outcome of the row
     end
-    S->>S: all rows counted → store summary
+    S->>DB: all batchSize outcomes received → write counts
     B->>I: move file to .done
 ```
 
-A bad row never stops the other rows. A file that cannot be parsed at all moves to `.error`.
+The batch summary only receives a row after its final outcome is known. A bad row never stops the
+other rows. A file that cannot be parsed at all moves to `.error`.
 
 ## 6.3 PolicyCore is down
 
@@ -77,5 +81,5 @@ sequenceDiagram
 
 ## 6.4 Same claim delivered twice
 
-The duplicate check finds the key `(source, external reference)` and stops the exchange.
+The duplicate check finds the key `(source, external reference)` and stops the claim; for a batch row it reports `duplicate` to the batch summary.
 The REST caller gets `200 OK` with the claim ID of the first delivery; no second event is published.
