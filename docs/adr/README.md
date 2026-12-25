@@ -9,3 +9,5 @@ New ADR: copy [`template.md`](template.md), take the next number, status `propos
 | [0002](0002-canonical-claim-model.md) | One canonical claim model for all channels | accepted |
 | [0003](0003-idempotent-repository-in-postgresql.md) | Duplicate-check keys in PostgreSQL | accepted |
 | [0004](0004-soap-client-with-camel-cxf.md) | WSDL-first SOAP client with Camel CXF | accepted |
+| [0005](0005-technology-stack-and-versions.md) | Technology stack and versions | accepted |
+| [0006](0006-flyway-for-schema-migrations.md) | Flyway for schema migrations | accepted |

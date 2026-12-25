@@ -8,3 +8,5 @@ Decisions are recorded as ADRs in [`docs/adr`](../adr/README.md).
 | [0002](../adr/0002-canonical-claim-model.md) | One canonical claim model for all channels | accepted |
 | [0003](../adr/0003-idempotent-repository-in-postgresql.md) | Duplicate-check keys in PostgreSQL | accepted |
 | [0004](../adr/0004-soap-client-with-camel-cxf.md) | WSDL-first SOAP client with Camel CXF | accepted |
+| [0005](../adr/0005-technology-stack-and-versions.md) | Java 21, Spring Boot 4.1, Camel 4.22, Gradle, PostgreSQL | accepted |
+| [0006](../adr/0006-flyway-for-schema-migrations.md) | Flyway for schema migrations, forward-only | accepted |

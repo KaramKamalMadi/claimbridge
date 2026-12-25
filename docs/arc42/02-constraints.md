@@ -1,18 +1,17 @@
 # 2. Constraints
 
+Only requirements imposed from outside are listed here. Technology choices made by the project are
+architecture decisions ([ADR 0005](../adr/0005-technology-stack-and-versions.md)).
+
 ## 2.1 Technical constraints
 
 | Constraint | Background |
 |------------|------------|
-| Java 21 (LTS) | Current LTS supported by Spring Boot 4 and Camel 4. |
-| Spring Boot 4.1.x | Camel Spring Boot 4.22 supports Spring Boot 4.0–4.1. |
-| Apache Camel 4.22.x via the `camel-spring-boot-bom` | One managed version for all Camel starters. |
-| Gradle with Kotlin DSL | Build tool of choice. |
-| PostgreSQL 17, schema managed by Flyway | One relational store for claims, keys, audit and summaries. |
-| Apache Kafka (KRaft mode, no ZooKeeper) | The insurer's event backbone. |
-| PolicyCore offers SOAP 1.1 only, contract given as WSDL | Legacy system; cannot be changed. |
-| Runs completely with Docker Compose | No cloud account needed to try it. |
-| Only open-source dependencies | Public repository. |
+| PolicyCore offers policy lookup only as SOAP 1.1, contract given as WSDL | Legacy core system; its interface cannot be changed. |
+| Brokers deliver claims as CSV files in a fixed layout (UTF-8, `;` separator, header row) | Format set by the brokers' systems; claimbridge must accept it as is. |
+| Outcomes are published to Apache Kafka | Kafka is the insurer's existing event backbone; downstream systems already consume from it. |
+| Only open-source dependencies | Public repository, no licence costs. |
+| Runs completely with Docker Compose | Anyone can try it without a cloud account. |
 
 ## 2.2 Organisational constraints
 

@@ -11,3 +11,4 @@
 | Loose coupling to consumers | **Events on Kafka**, one topic per outcome. claimbridge does not know who consumes them. | [5](05-building-block-view.md) |
 | Traceability | **Correlation ID** per claim in logs, events and audit; **Wire Tap** to the audit table. | [8.3](08-crosscutting-concepts.md#83-traceability) |
 | Testability | Routes tested in isolation with `AdviceWith` and `MockEndpoint`; integration tests with Testcontainers (PostgreSQL, Kafka) and WireMock (PolicyCore). | [8.5](08-crosscutting-concepts.md#85-testing) |
+| Reviewable, repeatable schema | **Flyway** migrations in plain SQL, applied at startup. | [ADR 0006](../adr/0006-flyway-for-schema-migrations.md) |
