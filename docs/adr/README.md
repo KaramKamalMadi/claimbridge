@@ -1,0 +1,11 @@
+# Architecture decision records
+
+Format: [Michael Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
+New ADR: copy [`template.md`](template.md), take the next number, status `proposed` until reviewed.
+
+| ADR | Title | Status |
+|-----|-------|--------|
+| [0001](0001-apache-camel-on-spring-boot.md) | Apache Camel on Spring Boot as the integration layer | accepted |
+| [0002](0002-canonical-claim-model.md) | One canonical claim model for all channels | accepted |
+| [0003](0003-idempotent-repository-in-postgresql.md) | Duplicate-check keys in PostgreSQL | accepted |
+| [0004](0004-soap-client-with-camel-cxf.md) | WSDL-first SOAP client with Camel CXF | accepted |

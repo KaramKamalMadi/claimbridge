@@ -1,0 +1,130 @@
+workspace "claimbridge" "Insurance claims integration hub" {
+
+    !identifiers hierarchical
+
+    model {
+        partner = softwareSystem "Partner system" "Comparison portals and partner apps that report claims online." "External"
+        broker = person "Insurance broker" "Delivers claims in daily CSV batch files."
+        policyCore = softwareSystem "PolicyCore" "Legacy policy administration system. Offers policy lookup over SOAP." "External,Legacy"
+        claimsHandling = softwareSystem "Claims handling system" "Settles accepted claims." "External"
+        reviewWorkbench = softwareSystem "Review workbench" "Claims handlers check large or suspicious claims manually." "External"
+        monitoring = softwareSystem "Monitoring" "Prometheus and Grafana run by operations." "External"
+
+        claimbridge = softwareSystem "claimbridge" "Accepts, validates, de-duplicates, enriches and routes insurance claims." {
+            app = container "claimbridge service" "Intake routes, canonical mapping, enrichment, routing, events." "Java 21, Spring Boot 4.1, Apache Camel 4.22" {
+                restIntake = component "REST intake route" "POST /claims, maps partner JSON to the canonical claim." "Camel REST DSL"
+                fileIntake = component "Batch intake route" "Reads broker CSV files, splits them into rows, maps rows to the canonical claim." "Camel file, CSV, Splitter"
+                validation = component "Validation" "Checks mandatory fields and value ranges." "Spring bean"
+                dedup = component "Duplicate check" "Drops claims already received from the same source." "Camel Idempotent Consumer"
+                enrichment = component "Policy enrichment" "Looks up the policy in PolicyCore, with retry and circuit breaker." "Camel CXF, Resilience4j"
+                router = component "Claim router" "Decides accepted, review or rejected." "Camel Content-Based Router"
+                publisher = component "Event publisher" "Publishes the outcome as an event." "Camel Kafka"
+                audit = component "Audit" "Records every claim and outcome." "Camel Wire Tap"
+                batchSummary = component "Batch summary" "Aggregates one summary per broker file." "Camel Aggregator"
+            }
+            db = container "claimbridge database" "Claims, duplicate-check keys, audit trail, batch summaries." "PostgreSQL" "Database"
+            inbox = container "Broker inbox" "Folder where broker CSV files arrive." "File share" "Folder"
+        }
+
+        kafka = softwareSystem "Kafka" "Event backbone of the insurer. Topics claims.accepted, claims.review, claims.rejected." "External,Queue"
+
+        partner -> claimbridge.app.restIntake "Reports claims" "JSON/HTTPS"
+        broker -> claimbridge.inbox "Uploads CSV files" "SFTP"
+        claimbridge.app.fileIntake -> claimbridge.inbox "Polls and moves processed files" "File"
+        claimbridge.app.restIntake -> claimbridge.app.validation "Sends canonical claim"
+        claimbridge.app.fileIntake -> claimbridge.app.validation "Sends canonical claim per row"
+        claimbridge.app.validation -> claimbridge.app.dedup "Sends valid claim"
+        claimbridge.app.dedup -> claimbridge.db "Stores and checks keys" "JDBC"
+        claimbridge.app.dedup -> claimbridge.app.enrichment "Sends new claim"
+        claimbridge.app.enrichment -> policyCore "Looks up policy" "SOAP 1.1/HTTPS"
+        claimbridge.app.enrichment -> claimbridge.app.router "Sends enriched claim"
+        claimbridge.app.router -> claimbridge.app.publisher "Sends claim with outcome"
+        claimbridge.app.validation -> claimbridge.app.publisher "Sends rejected claim"
+        claimbridge.app.router -> claimbridge.app.audit "Copies claim and outcome"
+        claimbridge.app.audit -> claimbridge.db "Writes audit entry" "JDBC"
+        claimbridge.app.fileIntake -> claimbridge.app.batchSummary "Reports row outcome"
+        claimbridge.app.batchSummary -> claimbridge.db "Writes summary" "JDBC"
+        claimbridge.app.publisher -> kafka "Publishes claim events" "Kafka"
+        kafka -> claimsHandling "Delivers claims.accepted"
+        kafka -> reviewWorkbench "Delivers claims.review"
+        monitoring -> claimbridge.app "Scrapes health and metrics" "HTTP"
+
+        deploymentEnvironment "Local" {
+            deploymentNode "Developer machine" "" "Docker Compose" {
+                deploymentNode "claimbridge" "" "Docker container, eclipse-temurin:21-jre" {
+                    containerInstance claimbridge.app
+                }
+                deploymentNode "postgres" "" "Docker container, postgres:17" {
+                    containerInstance claimbridge.db
+                }
+                deploymentNode "inbox volume" "" "Docker volume" {
+                    containerInstance claimbridge.inbox
+                }
+                deploymentNode "kafka" "" "Docker container, apache/kafka (KRaft)" {
+                    softwareSystemInstance kafka
+                }
+                deploymentNode "policycore-mock" "" "Docker container, WireMock" {
+                    softwareSystemInstance policyCore
+                }
+            }
+        }
+    }
+
+    views {
+        systemContext claimbridge "SystemContext" "Who sends claims to claimbridge and who receives the results." {
+            include *
+            include claimsHandling reviewWorkbench
+            autoLayout lr
+        }
+
+        container claimbridge "Containers" "The parts of claimbridge and the systems they talk to." {
+            include *
+            autoLayout lr
+        }
+
+        component claimbridge.app "Components" "Camel routes and beans inside the claimbridge service." {
+            include *
+            autoLayout lr
+        }
+
+        deployment claimbridge "Local" "LocalDeployment" "Local run with Docker Compose." {
+            include *
+            autoLayout lr
+        }
+
+        styles {
+            element "Element" {
+                color #ffffff
+            }
+            element "Person" {
+                shape Person
+                background #08427b
+            }
+            element "Software System" {
+                background #1168bd
+            }
+            element "External" {
+                background #999999
+            }
+            element "Legacy" {
+                background #7a5c3e
+            }
+            element "Container" {
+                background #438dd5
+            }
+            element "Component" {
+                background #85bbf0
+                color #000000
+            }
+            element "Database" {
+                shape Cylinder
+            }
+            element "Queue" {
+                shape Pipe
+            }
+            element "Folder" {
+                shape Folder
+            }
+        }
+    }
+}

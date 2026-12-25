@@ -1,0 +1,8 @@
+.gradle/
+build/
+.idea/
+.vscode/
+*.iml
+.github/modernize/
+docs/c4/.structurizr/
+docs/c4/workspace.json
