@@ -2,12 +2,54 @@
 
 ## 10.1 Quality tree
 
-- **Reliability**: R1, R2, R3
-- **Resilience**: S1, S2
-- **Traceability**: T1
-- **Changeability**: C1
-- **Testability**: E1
-- **Performance** (lower priority): P1
+Root → quality goal (priority from [section 1.2](01-introduction-and-goals.md)) → what the goal means → testable scenario ([10.2](#102-quality-scenarios)).
+
+```mermaid
+flowchart LR
+    Q((claimbridge<br/>quality))
+
+    Q --> REL[1 Reliability]
+    REL --> REL1[No duplicates] --> R1([R1])
+    REL --> REL2[No lost claims] --> R2([R2])
+    REL --> REL3[Recoverability] --> R3([R3])
+
+    Q --> RES[2 Resilience]
+    RES --> RES1[Fault tolerance] --> S1([S1])
+    RES --> RES2[Self-healing] --> S2([S2])
+
+    Q --> TRA[3 Traceability]
+    TRA --> TRA1[Accountability] --> T1([T1])
+
+    Q --> CHA[4 Changeability]
+    CHA --> CHA1[Modifiability] --> C1([C1])
+
+    Q --> TES[5 Testability]
+    TES --> TES1[Isolated route tests] --> E1([E1])
+
+    Q --> PER[Performance<br/>not a top goal]
+    PER --> PER1[Time behaviour] --> P1([P1])
+```
+
+```
+claimbridge quality
+├── 1 Reliability
+│   ├── No duplicates ............ R1 same claim sent twice
+│   ├── No lost claims ........... R2 1,000 rows in, 1,000 counted
+│   └── Recoverability ........... R3 restart in the middle of a file
+├── 2 Resilience
+│   ├── Fault tolerance .......... S1 PolicyCore down for 10 minutes
+│   └── Self-healing ............. S2 PolicyCore back, breaker closes
+├── 3 Traceability
+│   └── Accountability ........... T1 auditor asks for claim X
+├── 4 Changeability
+│   └── Modifiability ............ C1 new partner format (XML)
+├── 5 Testability
+│   └── Isolated route tests ..... E1 rule change tested < 60 s, no Docker
+└── Performance (not a top goal)
+    └── Time behaviour ........... P1 10,000 rows in < 2 minutes
+```
+
+Sub-branch names follow ISO 25010 where one fits (recoverability, fault tolerance, accountability, modifiability, time behaviour).
 
 ## 10.2 Quality scenarios
 
