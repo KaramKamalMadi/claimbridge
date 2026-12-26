@@ -16,6 +16,25 @@
 | `policy` | object, filled by enrichment | holder, status, coverage period, product |
 | `outcome` | enum `ACCEPTED`, `REVIEW`, `REJECTED` + reasons | Filled by the router |
 
+### Channel mappings (Message Translator)
+
+Each intake translates its own format; the mapper never rejects. Values it cannot map become empty
+and are reported by validation, so the caller gets every problem at once.
+
+| Partner JSON | Canonical field | Rule |
+|--------------|-----------------|------|
+| – | `claimId` | new UUID |
+| – | `source` | `PARTNER_API` |
+| `claimNumber` | `externalReference` | as is |
+| `policyNo` | `policyNumber` | as is |
+| `dateOfLoss` (ISO date) | `lossDate` | as is |
+| – | `reportedAt` | time of receipt |
+| `category` | `lossType` | case-insensitive enum name; unknown → empty |
+| `amount.value`, `amount.currency` | `claimedAmount` | missing `amount` → empty |
+| `description` | `description` | as is |
+
+The broker CSV mapping is added with the batch intake.
+
 ## 8.2 Error handling
 
 | Error | Handling | Result |
