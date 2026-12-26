@@ -61,7 +61,7 @@ workspace "claimbridge" "Insurance claims integration hub" {
                 deploymentNode "inbox volume" "" "Docker volume" {
                     containerInstance claimbridge.inbox
                 }
-                deploymentNode "kafka" "" "Docker container, apache/kafka (KRaft)" {
+                deploymentNode "kafka" "" "Docker container, apache/kafka:4.4 (KRaft)" {
                     softwareSystemInstance kafka
                 }
                 deploymentNode "policycore-mock" "" "Docker container, WireMock" {

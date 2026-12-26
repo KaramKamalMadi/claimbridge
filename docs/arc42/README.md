@@ -11,7 +11,7 @@ and are generated from one model in [`../c4/workspace.dsl`](../c4/workspace.dsl)
 | 4 | [Solution strategy](04-solution-strategy.md) | drafted |
 | 5 | [Building block view](05-building-block-view.md) | level 1 and 2 drafted |
 | 6 | [Runtime view](06-runtime-view.md) | main scenarios drafted |
-| 7 | [Deployment view](07-deployment-view.md) | local only |
+| 7 | [Deployment view](07-deployment-view.md) | local infrastructure running (M1) |
 | 8 | [Crosscutting concepts](08-crosscutting-concepts.md) | drafted |
 | 9 | [Architecture decisions](09-architecture-decisions.md) | ADR 0001–0006 |
 | 10 | [Quality requirements](10-quality-requirements.md) | drafted |

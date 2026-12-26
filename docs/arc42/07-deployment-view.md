@@ -4,14 +4,16 @@
 
 ![Local deployment](../c4/images/structurizr-LocalDeployment.svg)
 
-| Node | Image | Purpose |
-|------|-------|---------|
-| claimbridge | built from this repository (`bootBuildImage` or Dockerfile), Java 21 JRE | The service |
-| postgres | `postgres:17` | Database |
-| kafka | `apache/kafka` (KRaft) | Event backbone |
-| kafka-ui | `kafbat/kafka-ui` | Look at topics and events |
-| policycore-mock | `wiremock/wiremock` | Simulates PolicyCore, including slow responses and faults |
+| Node | Image | Host port | Purpose | Since |
+|------|-------|-----------|---------|-------|
+| claimbridge | built from this repository, Java 21 JRE | 8080 | The service | planned; runs with `./gradlew bootRun` until then |
+| postgres | `postgres:17` | 5433 | Database (db, user and password `claimbridge`) | M1 |
+| kafka | `apache/kafka:4.4.0` (KRaft, single node) | 9092 | Event backbone | M1 |
+| kafka-ui | `kafbat/kafka-ui:v1.5.1` | 8081 | Look at topics and events | M1 |
+| policycore-mock | `wiremock/wiremock` | – | Simulates PolicyCore, including slow responses and faults | M5 |
 
-`docker compose up` starts everything. Ports and volumes are documented in the README once the compose file exists.
+`docker compose up -d --wait` starts the infrastructure in [`compose.yaml`](../../compose.yaml) and waits for the
+health checks. Postgres uses host port 5433 so it does not clash with a local PostgreSQL on 5432.
+Kafka has two listeners: `localhost:9092` for the service on the host and `kafka:29092` for other containers.
 
 A production deployment (Kubernetes, managed Kafka) is out of scope for this project.

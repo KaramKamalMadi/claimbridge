@@ -23,6 +23,7 @@ routes every claim and publishes the result as an event to Kafka.
 Requires Docker and any JDK to start Gradle; the Gradle toolchain downloads JDK 21 if it is missing.
 
 ```bash
+docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI http://localhost:8081
 ./gradlew build      # compile and run all tests
 ./gradlew bootRun    # start the service on http://localhost:8080
 curl localhost:8080/actuator/health
