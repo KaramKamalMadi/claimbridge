@@ -29,6 +29,9 @@ docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI http://l
 curl localhost:8080/actuator/health
 ```
 
+Continuous integration: [GitHub Actions](.github/workflows/ci.yml) runs `./gradlew build` on every push
+to `main` and on every pull request.
+
 ## Stack
 
 Java 21 · Spring Boot 4.1 · Apache Camel 4.22 · PostgreSQL · Apache Kafka · Docker Compose
