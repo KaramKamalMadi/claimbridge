@@ -11,6 +11,7 @@ import org.apache.camel.builder.AdviceWith;
 import org.apache.camel.component.mock.MockEndpoint;
 import org.apache.camel.test.spring.junit6.CamelSpringBootTest;
 import org.apache.camel.test.spring.junit6.UseAdviceWith;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,11 @@ class PartnerIntakeRouteTest {
 
     private static boolean advised;
 
+    @AfterAll
+    static void forgetAdvice() {
+        advised = false;
+    }
+
     @BeforeEach
     void setUp() throws Exception {
         if (!advised) {
@@ -79,6 +85,7 @@ class PartnerIntakeRouteTest {
     void usesCallerCorrelationId() {
         ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, "abc-123", ClaimReceipt.class);
 
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
         assertThat(response.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("abc-123");
         assertThat(response.getBody().correlationId()).isEqualTo("abc-123");
     }
@@ -87,6 +94,7 @@ class PartnerIntakeRouteTest {
     void generatesCorrelationIdFromClaimId() {
         ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, null, ClaimReceipt.class);
 
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
         String claimId = response.getBody().claimId().toString();
         assertThat(response.getBody().correlationId()).isEqualTo(claimId);
         assertThat(response.getHeaders().getFirst("X-Correlation-Id")).isEqualTo(claimId);
@@ -100,6 +108,49 @@ class PartnerIntakeRouteTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         next.assertIsSatisfied();
+    }
+
+    @Test
+    void blankCorrelationIdFallsBackToClaimId() {
+        ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, " ", ClaimReceipt.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        assertThat(response.getBody().correlationId()).isEqualTo(response.getBody().claimId().toString());
+    }
+
+    @Test
+    void rejectsEmptyBodyWith400() throws Exception {
+        next.expectedMessageCount(0);
+
+        assertThat(post("", null, String.class).getStatusCode().value()).isEqualTo(400);
+        assertThat(post("null", null, String.class).getStatusCode().value()).isEqualTo(400);
+        next.assertIsSatisfied();
+    }
+
+    @Test
+    void ignoresUnknownFields() {
+        String withExtraField = VALID_CLAIM.replace("{\"claimNumber\"", "{\"channel\":\"web\",\"claimNumber\"");
+
+        assertThat(post(withExtraField, null, String.class).getStatusCode().value()).isEqualTo(202);
+    }
+
+    @Test
+    void rejectsNonIsoDateWith400() {
+        String germanDate = VALID_CLAIM.replace("2026-12-01", "01.12.2026");
+
+        assertThat(post(germanDate, null, String.class).getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void doesNotPassOtherRequestHeadersOn() throws Exception {
+        next.expectedMessageCount(1);
+
+        ResponseEntity<String> response = client.post().uri("/claims").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Secret-Token", "s3cr3t").body(VALID_CLAIM).retrieve().toEntity(String.class);
+
+        next.assertIsSatisfied();
+        assertThat(response.getHeaders().containsHeader("X-Secret-Token")).isFalse();
+        assertThat(next.getReceivedExchanges().getFirst().getMessage().getHeaders()).doesNotContainKey("X-Secret-Token");
     }
 
     @Test

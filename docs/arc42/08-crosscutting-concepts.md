@@ -19,7 +19,11 @@
 ### Channel mappings (Message Translator)
 
 Each intake translates its own format; the mapper never rejects. Values it cannot map become empty
-and are reported by validation, so the caller gets every problem at once.
+and are reported by validation, so the caller gets every business problem at once.
+
+Before mapping, the partner JSON binding answers `400` when the body is missing, is not JSON, or a field
+has the wrong type (date not ISO `yyyy-MM-dd`, amount not a number). Unknown fields are ignored, so a
+partner can add fields without breaking the integration.
 
 | Partner JSON | Canonical field | Rule |
 |--------------|-----------------|------|
@@ -50,7 +54,8 @@ Rule: business errors are answered, technical errors are retried, nothing is dro
 
 ## 8.3 Traceability
 
-- Every claim gets a correlation ID: the partner's `X-Correlation-Id` header if given, otherwise the `claimId`.
+- Every claim gets a correlation ID: the partner's `X-Correlation-Id` header if given and not blank, otherwise the `claimId`.
+- Other request headers are dropped at intake, so they neither come back in the response nor travel with the claim.
   The REST response returns it in the `X-Correlation-Id` header and in the receipt body.
 - The ID travels as a Camel header, is written to the logging MDC, sent as Kafka header and stored in the audit table.
 - Logs are structured (JSON) so one ID finds every line of one claim.

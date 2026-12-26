@@ -48,4 +48,4 @@ X-Correlation-Id: demo-1
 {"claimId": "ca90a7cb-1b10-4ec6-b359-0ede589aafef", "correlationId": "demo-1"}
 ```
 
-Malformed JSON is answered with `400`. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).
+A missing body, malformed JSON or a field of the wrong type is answered with `400`; unknown fields are ignored. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).

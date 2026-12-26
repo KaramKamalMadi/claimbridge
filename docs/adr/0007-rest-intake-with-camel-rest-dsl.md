@@ -29,4 +29,6 @@ translates the partner format into the canonical claim and passes it on.
 - The same port (8080) serves the API and Actuator.
 - Camel's JSON binding uses Jackson 2 while Spring Boot 4 uses Jackson 3; Camel's Jackson is configured
   separately under `camel.dataformat.jackson` (Java time module, ISO dates). See risk 5 in arc42 section 11.
-- Malformed JSON is answered with `400` by the binding before any route runs.
+- A missing body, malformed JSON or a wrongly typed field is answered with `400` before mapping; unknown
+  fields are ignored (`FAIL_ON_UNKNOWN_PROPERTIES` off) so partners can extend their payload.
+- Only `X-Correlation-Id` is kept from the request headers; platform-http would otherwise echo them back.

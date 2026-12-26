@@ -1,8 +1,10 @@
 package com.claimbridge.intake.rest;
 
 import static com.claimbridge.support.Headers.CORRELATION_ID;
+import static org.apache.camel.builder.PredicateBuilder.not;
 
 import com.claimbridge.claim.Claim;
+import java.util.Map;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
 import org.apache.camel.builder.RouteBuilder;
@@ -33,12 +35,19 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                     .param().name(CORRELATION_ID).type(RestParamType.header)
                         .required(false).description("Caller's correlation ID; generated if missing").endParam()
                     .responseMessage().code(202).message("Claim received").endResponseMessage()
-                    .responseMessage().code(400).message("Request body is not valid JSON").endResponseMessage()
+                    .responseMessage().code(400).message("Body missing, not valid JSON, or a field has the wrong type").endResponseMessage()
                     .to("direct:partner-api");
 
         from("direct:partner-api").routeId("partner-api")
-                .to("direct:partner-intake")
-                .process(PartnerIntakeRoutes::toReceipt);
+                .removeHeaders("*", CORRELATION_ID)
+                .choice()
+                    .when(not(body().isInstanceOf(PartnerClaimRequest.class)))
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+                        .setBody(constant(Map.of("error", "Request body is missing")))
+                    .otherwise()
+                        .to("direct:partner-intake")
+                        .process(PartnerIntakeRoutes::toReceipt)
+                .end();
 
         from("direct:partner-intake").routeId("partner-intake")
                 .bean(PartnerClaimMapper.class)
@@ -55,7 +64,8 @@ public class PartnerIntakeRoutes extends RouteBuilder {
 
     private static void applyCorrelationId(Exchange exchange) {
         Message message = exchange.getMessage();
-        if (message.getHeader(CORRELATION_ID, String.class) == null) {
+        String callerId = message.getHeader(CORRELATION_ID, String.class);
+        if (callerId == null || callerId.isBlank()) {
             message.setHeader(CORRELATION_ID, message.getBody(Claim.class).claimId().toString());
         }
     }
