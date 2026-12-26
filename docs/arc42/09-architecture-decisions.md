@@ -10,3 +10,4 @@ Decisions are recorded as ADRs in [`docs/adr`](../adr/README.md).
 | [0004](../adr/0004-soap-client-with-camel-cxf.md) | WSDL-first SOAP client with Camel CXF | accepted |
 | [0005](../adr/0005-technology-stack-and-versions.md) | Java 21, Spring Boot 4.1, Camel 4.22, Gradle, PostgreSQL | accepted |
 | [0006](../adr/0006-flyway-for-schema-migrations.md) | Flyway for schema migrations, forward-only | accepted |
+| [0007](../adr/0007-rest-intake-with-camel-rest-dsl.md) | REST intake with the Camel REST DSL on platform-http | accepted |

@@ -21,10 +21,31 @@ authentication of partners (handled by an API gateway in front of claimbridge).
 
 | Channel | Protocol / format | Notes |
 |---------|-------------------|-------|
-| Partner → claimbridge | HTTPS, REST, JSON, OpenAPI 3 | `POST /claims`, optional `X-Correlation-Id` header |
+| Partner → claimbridge | HTTPS, REST, JSON, OpenAPI 3 | `POST /claims`, optional `X-Correlation-Id` header; OpenAPI document at `/api-doc`; example below |
 | Broker → claimbridge | CSV (UTF-8, `;` separator, header row) in an inbox folder | Processed files move to `.done`, broken files to `.error` |
 | claimbridge → PolicyCore | SOAP 1.1 over HTTPS, WSDL-first | Operation `GetPolicy`; fault `PolicyNotFound` |
 | claimbridge → Kafka | Kafka protocol, JSON values, key = claim ID | At-least-once delivery, consumers must be idempotent |
 | Consumers → Kafka | Kafka protocol | Downstream systems poll their topics; claimbridge does not call them |
 | claimbridge → PostgreSQL | JDBC | Claims, duplicate-check keys, audit, summaries |
 | Monitoring → claimbridge | HTTP pull (scrape), Spring Boot Actuator, Prometheus format | Prometheus calls `/actuator/prometheus`; `/actuator/health` for liveness and readiness |
+
+### Partner API example
+
+```http
+POST /claims
+Content-Type: application/json
+X-Correlation-Id: demo-1
+
+{"claimNumber": "P-2026-0001", "policyNo": "POL-12345678", "dateOfLoss": "2026-12-01",
+ "category": "water", "amount": {"value": 1250.00, "currency": "EUR"},
+ "description": "Burst pipe in the kitchen"}
+```
+
+```http
+HTTP/1.1 202 Accepted
+X-Correlation-Id: demo-1
+
+{"claimId": "ca90a7cb-1b10-4ec6-b359-0ede589aafef", "correlationId": "demo-1"}
+```
+
+Malformed JSON is answered with `400`. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).

@@ -27,9 +27,13 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.apache.camel.springboot:camel-spring-boot-starter")
+    implementation("org.apache.camel.springboot:camel-platform-http-starter")
+    implementation("org.apache.camel.springboot:camel-jackson-starter")
+    implementation("org.apache.camel.springboot:camel-openapi-java-starter")
 
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.apache.camel:camel-test-spring-junit6")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

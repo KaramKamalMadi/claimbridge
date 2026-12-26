@@ -11,3 +11,4 @@ New ADR: copy [`template.md`](template.md), take the next number, status `propos
 | [0004](0004-soap-client-with-camel-cxf.md) | WSDL-first SOAP client with Camel CXF | accepted |
 | [0005](0005-technology-stack-and-versions.md) | Technology stack and versions | accepted |
 | [0006](0006-flyway-for-schema-migrations.md) | Flyway for schema migrations | accepted |
+| [0007](0007-rest-intake-with-camel-rest-dsl.md) | REST intake with the Camel REST DSL on platform-http | accepted |

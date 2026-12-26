@@ -42,14 +42,24 @@ from("direct:batch-outcome")
     .bean(BatchSummaryWriter.class);
 ```
 
-Planned packages (by feature, not by layer):
+Packages (by feature, not by layer); `claim`, `intake.rest` and `support` exist, the others follow:
 
 ```
 com.claimbridge
 ├── claim        canonical model, validation, routing rules
-├── intake.rest  REST route and partner DTOs
+├── intake.rest  REST routes, partner DTO and mapper
 ├── intake.batch file route, CSV mapping, batch summary
 ├── policy       PolicyCore client and enrichment
 ├── outcome      event publishing and audit
 └── support      correlation ID, error handling, configuration
 ```
+
+### REST intake routes
+
+| Route | From | Does | To |
+|-------|------|------|----|
+| `partner-api` | `POST /claims` (REST DSL, JSON binding) | Calls `partner-intake`, then answers `202` with the receipt (claim ID, correlation ID) | HTTP response |
+| `partner-intake` | `direct:partner-intake` | Maps the partner JSON to `Claim` (Message Translator), sets the correlation ID | next step of the pipeline (validation) |
+
+Keeping HTTP and translation apart lets every later step attach to `partner-intake` and be tested with
+`AdviceWith` without HTTP ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)).

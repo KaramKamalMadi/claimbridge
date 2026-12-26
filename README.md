@@ -27,6 +27,8 @@ docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI http://l
 ./gradlew build      # compile and run all tests
 ./gradlew bootRun    # start the service on http://localhost:8080
 curl localhost:8080/actuator/health
+curl -i localhost:8080/claims -H 'Content-Type: application/json' \
+  -d '{"claimNumber":"P-1","policyNo":"POL-12345678","dateOfLoss":"2026-12-01","category":"water","amount":{"value":1250,"currency":"EUR"}}'
 ```
 
 Continuous integration: [GitHub Actions](.github/workflows/ci.yml) runs `./gradlew build` on every push

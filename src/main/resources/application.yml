@@ -5,6 +5,10 @@ spring:
 camel:
   main:
     name: claimbridge
+  dataformat:
+    jackson:
+      module-class-names: com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+      disable-features: WRITE_DATES_AS_TIMESTAMPS
 
 management:
   endpoints:

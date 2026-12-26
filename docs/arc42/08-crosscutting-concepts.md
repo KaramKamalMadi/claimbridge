@@ -51,6 +51,7 @@ Rule: business errors are answered, technical errors are retried, nothing is dro
 ## 8.3 Traceability
 
 - Every claim gets a correlation ID: the partner's `X-Correlation-Id` header if given, otherwise the `claimId`.
+  The REST response returns it in the `X-Correlation-Id` header and in the receipt body.
 - The ID travels as a Camel header, is written to the logging MDC, sent as Kafka header and stored in the audit table.
 - Logs are structured (JSON) so one ID finds every line of one claim.
 
