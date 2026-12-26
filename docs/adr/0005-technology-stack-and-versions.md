@@ -36,3 +36,5 @@ Spring Boot 4.1 is the newest line that Camel 4.22 officially supports (4.0–4.
 - Spring Boot is upgraded only together with a Camel release that supports the new version; check the
   Camel release notes before every upgrade (risk 2 in arc42 section 11).
 - Java 21 features (records, pattern matching, virtual threads) are available.
+- The Gradle toolchain pins Java 21 and downloads it (foojay resolver) on machines with a different JDK,
+  so the build never compiles with the wrong version by accident.

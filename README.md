@@ -6,7 +6,7 @@ claimbridge accepts claims from partner systems (REST), broker batch files (CSV)
 with policy data from a legacy policy administration system (SOAP). It validates, de-duplicates and
 routes every claim and publishes the result as an event to Kafka.
 
-> Status: architecture first. The code starts after the architecture documentation is agreed.
+> Status: in development. The service starts with Camel and Actuator; the claim routes follow milestone by milestone.
 
 ## Overview
 
@@ -18,6 +18,16 @@ routes every claim and publishes the result as an event to Kafka.
 - [Architecture decisions](docs/adr/README.md)
 - [C4 model (Structurizr DSL)](docs/c4/README.md)
 
-## Planned stack
+## Build and run
+
+Requires Docker and any JDK to start Gradle; the Gradle toolchain downloads JDK 21 if it is missing.
+
+```bash
+./gradlew build      # compile and run all tests
+./gradlew bootRun    # start the service on http://localhost:8080
+curl localhost:8080/actuator/health
+```
+
+## Stack
 
 Java 21 · Spring Boot 4.1 · Apache Camel 4.22 · PostgreSQL · Apache Kafka · Docker Compose

@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: claimbridge
+
+camel:
+  main:
+    name: claimbridge
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
