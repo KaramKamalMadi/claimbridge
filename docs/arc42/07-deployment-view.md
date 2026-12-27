@@ -12,6 +12,7 @@
 | kafka-ui | `kafbat/kafka-ui:v1.5.1` | 8081 | Look at topics and events | M1 |
 | policycore-mock | `wiremock/wiremock` | – | Simulates PolicyCore, including slow responses and faults | M5 |
 
+The service needs the database at startup (Flyway migrates the schema), so start the infrastructure first.
 `docker compose up -d --wait` starts the infrastructure in [`compose.yaml`](../../compose.yaml) and waits for the
 health checks. Postgres uses host port 5433 so it does not clash with a local PostgreSQL on 5432.
 The broker inbox is the folder `claimbridge.intake.inbox` (default `data/inbox`, git-ignored); processed

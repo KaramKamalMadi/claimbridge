@@ -2,6 +2,7 @@ package com.claimbridge.intake.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
 import com.claimbridge.claim.Decision;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -38,6 +40,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @UseAdviceWith
 @DirtiesContext
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class BatchIntakeRouteTest {
 
     private static final String HEADER = "broker_ref;policy_no;loss_date;loss_type;amount_eur;description";

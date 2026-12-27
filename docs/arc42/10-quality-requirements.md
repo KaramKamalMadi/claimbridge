@@ -24,7 +24,7 @@ flowchart LR
     CHA --> CHA1[Modifiability] --> C1([C1])
 
     Q --> TES[5 Testability]
-    TES --> TES1[Isolated route tests] --> E1([E1])
+    TES --> TES1[Fast rule tests] --> E1([E1])
 
     Q --> PER[Performance<br/>not a top goal]
     PER --> PER1[Time behaviour] --> P1([P1])
@@ -44,7 +44,7 @@ claimbridge quality
 ├── 4 Changeability
 │   └── Modifiability ............ C1 new partner format (XML)
 ├── 5 Testability
-│   └── Isolated route tests ..... E1 rule change tested < 60 s, no Docker
+│   └── Fast rule tests .......... E1 rule change tested < 60 s, no Docker
 └── Performance (not a top goal)
     └── Time behaviour ........... P1 10,000 rows in < 2 minutes
 ```
@@ -62,5 +62,5 @@ Sub-branch names follow ISO 25010 where one fits (recoverability, fault toleranc
 | S2 | PolicyCore is back → the circuit breaker closes again → normal enrichment within 60 s without restart. |
 | T1 | An auditor asks for claim X → one query on the correlation ID → returns intake time, policy data, outcome and reason. |
 | C1 | A new partner format (e.g. XML) is added → one new intake route and mapper → no change to validation, enrichment or routing. |
-| E1 | A developer changes a routing rule → runs the route tests → feedback in under 60 s without Docker. |
+| E1 | A developer changes a validation or routing rule → runs the rule unit tests (`ClaimValidatorTest`, `ClaimRouterTest`) → feedback in under 60 s without Docker. Route and integration tests need Docker (Testcontainers) and run in CI. |
 | P1 | A 10,000-row broker file → processed on a developer laptop → within 2 minutes. |

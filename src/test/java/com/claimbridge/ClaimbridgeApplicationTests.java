@@ -7,17 +7,31 @@ import org.apache.camel.ServiceStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TestcontainersConfiguration.class)
 class ClaimbridgeApplicationTests {
 
     @Autowired
     CamelContext camelContext;
 
+    @Autowired
+    JdbcClient jdbc;
+
     @LocalServerPort
     int port;
+
+    @Test
+    void databaseSchemaIsMigrated() {
+        Integer tables = jdbc.sql("select count(*) from information_schema.tables where table_name = 'claim_key'")
+                .query(Integer.class).single();
+
+        assertThat(tables).isEqualTo(1);
+    }
 
     @Test
     void camelContextIsStarted() {

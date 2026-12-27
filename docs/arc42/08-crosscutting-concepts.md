@@ -109,12 +109,14 @@ Override example: `CLAIMBRIDGE_ROUTING_REVIEW_AMOUNT_LIMIT=5000`.
 
 | Level | Tool | What |
 |-------|------|------|
-| Unit | JUnit 5, AssertJ | Mapping, validation, routing rules |
-| Route | `@CamelSpringBootTest`, `AdviceWith`, `MockEndpoint` | One route at a time, external endpoints replaced |
+| Unit | JUnit, AssertJ | Mapping, validation, routing rules; no Spring, no Docker |
+| Route | `@CamelSpringBootTest`, `AdviceWith`, `MockEndpoint`, Testcontainers PostgreSQL | The pipeline in the running application, its end replaced by a mock; real database in a container |
 | Integration | Testcontainers (PostgreSQL, Kafka), WireMock | Whole flow against real infrastructure |
 | Contract | WSDL in the repository, generated client | PolicyCore interface |
 
-CI (GitHub Actions) runs all levels on every push.
+CI (GitHub Actions) runs all levels on every push. Every `@SpringBootTest` imports
+`TestcontainersConfiguration`, which starts `postgres:17` and connects the application to it
+(`@ServiceConnection`); Flyway creates the schema exactly as in production.
 
 ## 8.6 Observability
 

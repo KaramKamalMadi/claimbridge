@@ -2,6 +2,7 @@ package com.claimbridge.intake.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
 import com.claimbridge.claim.Outcome;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -31,6 +33,7 @@ import org.springframework.web.client.RestClient;
 @UseAdviceWith
 @DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TestcontainersConfiguration.class)
 class PartnerIntakeRouteTest {
 
     private static final String VALID_CLAIM = """

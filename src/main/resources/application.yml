@@ -1,6 +1,10 @@
 spring:
   application:
     name: claimbridge
+  datasource:
+    url: jdbc:postgresql://localhost:5433/claimbridge
+    username: claimbridge
+    password: claimbridge
 
 camel:
   main:

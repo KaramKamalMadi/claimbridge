@@ -22,6 +22,7 @@ routes every claim and publishes the result as an event to Kafka.
 ## Build and run
 
 Requires Docker and any JDK to start Gradle; the Gradle toolchain downloads JDK 21 if it is missing.
+The tests start their own PostgreSQL in a container (Testcontainers); `bootRun` uses the one from Docker Compose.
 
 ```bash
 docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI http://localhost:8081
