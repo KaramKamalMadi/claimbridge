@@ -21,6 +21,11 @@ public record Claim(
                 claimedAmount, description, newOutcome);
     }
 
+    public Claim withClaimId(UUID newClaimId) {
+        return new Claim(newClaimId, source, externalReference, policyNumber, lossDate, reportedAt, lossType,
+                claimedAmount, description, outcome);
+    }
+
     public boolean isRejected() {
         return outcome != null && outcome.decision() == Decision.REJECTED;
     }

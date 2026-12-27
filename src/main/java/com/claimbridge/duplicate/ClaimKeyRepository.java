@@ -15,23 +15,52 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepository {
 
+    public static final String OWNED_CLAIM_ID = "claimbridge.ownedClaimId";
+
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final DuplicateCheckProperties properties;
 
-    public ClaimKeyRepository(JdbcClient jdbc, Clock clock) {
+    public ClaimKeyRepository(JdbcClient jdbc, Clock clock, DuplicateCheckProperties properties) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.properties = properties;
     }
 
     @Override
     public boolean add(Exchange exchange, String key) {
-        UUID claimId = exchange.getMessage().getBody(Claim.class).claimId();
-        return jdbc.sql("""
-                        insert into claim_key (key, claim_id, received_at) values (:key, :claimId, :receivedAt)
-                        on conflict (key) do nothing""")
+        Instant now = clock.instant();
+        Optional<UUID> owned = jdbc.sql("""
+                        insert into claim_key (key, claim_id, received_at, confirmed)
+                        values (:key, :claimId, :now, false)
+                        on conflict (key) do update set received_at = excluded.received_at
+                            where not claim_key.confirmed and claim_key.received_at < :leaseExpiredBefore
+                        returning claim_id""")
                 .param("key", key)
-                .param("claimId", claimId)
-                .param("receivedAt", Timestamp.from(clock.instant()))
+                .param("claimId", exchange.getMessage().getBody(Claim.class).claimId())
+                .param("now", Timestamp.from(now))
+                .param("leaseExpiredBefore", Timestamp.from(now.minus(properties.lease())))
+                .query(UUID.class)
+                .optional();
+        owned.ifPresent(claimId -> exchange.setProperty(OWNED_CLAIM_ID, claimId));
+        return owned.isPresent();
+    }
+
+    @Override
+    public boolean confirm(Exchange exchange, String key) {
+        UUID owned = exchange.getProperty(OWNED_CLAIM_ID, UUID.class);
+        return owned != null && jdbc.sql("update claim_key set confirmed = true where key = :key and claim_id = :claimId")
+                .param("key", key)
+                .param("claimId", owned)
+                .update() == 1;
+    }
+
+    @Override
+    public boolean remove(Exchange exchange, String key) {
+        UUID owned = exchange.getProperty(OWNED_CLAIM_ID, UUID.class);
+        return owned != null && jdbc.sql("delete from claim_key where key = :key and claim_id = :claimId and not confirmed")
+                .param("key", key)
+                .param("claimId", owned)
                 .update() == 1;
     }
 
@@ -42,17 +71,17 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
 
     @Override
     public boolean contains(String key) {
-        return firstClaimId(key).isPresent();
+        return find(key).isPresent();
     }
 
     @Override
     public boolean remove(String key) {
-        return jdbc.sql("delete from claim_key where key = :key").param("key", key).update() == 1;
+        throw new UnsupportedOperationException("Only the delivery that stored a key may remove it; use remove(exchange, key)");
     }
 
     @Override
     public boolean confirm(String key) {
-        return true;
+        throw new UnsupportedOperationException("Only the delivery that stored a key may confirm it; use confirm(exchange, key)");
     }
 
     @Override
@@ -60,10 +89,10 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
         jdbc.sql("delete from claim_key").update();
     }
 
-    public Optional<UUID> firstClaimId(String key) {
-        return jdbc.sql("select claim_id from claim_key where key = :key")
+    public Optional<ClaimKey> find(String key) {
+        return jdbc.sql("select claim_id, confirmed from claim_key where key = :key")
                 .param("key", key)
-                .query(UUID.class)
+                .query((rs, row) -> new ClaimKey(rs.getObject("claim_id", UUID.class), rs.getBoolean("confirmed")))
                 .optional();
     }
 

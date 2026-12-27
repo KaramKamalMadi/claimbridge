@@ -17,10 +17,18 @@ Keep the Idempotent Consumer EIP, the key `source:externalReference`, PostgreSQL
 retention from ADR 0003, but back the EIP with our own repository `ClaimKeyRepository` on the table
 `claim_key (key, claim_id, received_at)`, created by Flyway.
 
-- The key is stored with `insert … on conflict (key) do nothing`, so of two instances that see the same
-  claim at the same moment exactly one wins.
-- The repository implements the exchange-based `add(exchange, key)` to take the claim ID from the message.
-- `removeOnFailure` removes the key again when a later step fails, so a retry is processed.
+- A key is stored **unconfirmed** with `insert … on conflict (key) do …`, so of two deliveries that see the
+  same claim at the same moment exactly one wins. The winner is the key's **owner** (exchange property
+  with its claim ID).
+- The key is **confirmed** when the claim has passed the publisher (`completionEager`); only then is it a
+  real duplicate. If a later step fails, the owner removes its unconfirmed key so a retry is processed.
+- Only the owner can confirm or remove a key. Camel also runs the completion for duplicates; without this
+  rule a failing duplicate would delete the original's key.
+- A delivery that meets an **unconfirmed** key is not a duplicate yet: REST answers `409` with
+  `Retry-After`, a broker row is retried with a delay.
+- An unconfirmed key older than the **lease** (2 minutes) belongs to a delivery that died, for example in
+  a crash. The next delivery takes it over and continues with the **original claim ID**, so a repeated
+  event carries the same ID and consumers can drop it.
 - Only valid claims reach the check; a rejected claim stores no key and can be sent again once fixed.
 
 ## Alternatives considered
@@ -35,5 +43,7 @@ retention from ADR 0003, but back the EIP with our own repository `ClaimKeyRepos
 
 - One small class of our own instead of a Camel-provided repository; covered by an integration test
   against PostgreSQL.
+- Delivery to Kafka is at-least-once: after a crash between publishing and confirming, the claim is
+  published again with the same claim ID.
 - `claim_key` is both the duplicate check and the lookup "which claim ID did this delivery get".
 - Keys older than the retention are deleted by a scheduled route, so the table does not grow forever.

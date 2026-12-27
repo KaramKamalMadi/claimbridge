@@ -2,7 +2,7 @@
 
 | # | Risk / debt | Impact | Mitigation |
 |---|-------------|--------|------------|
-| 1 | Event published but database write fails (or the other way round): no shared transaction between Kafka and PostgreSQL | Duplicate or missing event | Accepted for now; consumers are idempotent by claim ID. If publishing fails, the duplicate-check key is removed again so the claim can be retried. Transactional outbox as a later improvement. |
+| 1 | Event published but database write fails (or the other way round): no shared transaction between Kafka and PostgreSQL | Duplicate or missing event | Accepted for now. If publishing fails, the duplicate-check key is removed so the claim can be retried; after a crash an unconfirmed key is taken over after its lease and the claim is published again with the same claim ID, so consumers must be idempotent by claim ID (at-least-once). Transactional outbox as a later improvement. |
 | 2 | Camel 4.22 is only certified for Spring Boot 4.0–4.1 | Upgrade blocked until a newer Camel release | Pin Boot 4.1.x; check the Camel release notes before upgrading ([ADR 0005](../adr/0005-technology-stack-and-versions.md)). |
 | 3 | PolicyCore contract is simulated | Real legacy systems behave differently (encodings, faults, slow responses) | WireMock scenarios for timeouts, faults and malformed XML. |
 | 4 | Fixed review thresholds | Business wants to change them often | Configuration properties; rules engine out of scope. |

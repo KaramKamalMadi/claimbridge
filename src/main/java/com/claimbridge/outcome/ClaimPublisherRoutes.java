@@ -9,6 +9,7 @@ public class ClaimPublisherRoutes extends RouteBuilder {
     @Override
     public void configure() {
         from("direct:publish").routeId("claim-publisher")
+                .errorHandler(noErrorHandler())
                 .log("Claim ${body.claimId} ${body.outcome.decision} ${body.outcome.reasons}");
     }
 }

@@ -9,6 +9,7 @@ public class ClaimPipelineRoutes extends RouteBuilder {
     @Override
     public void configure() {
         from("direct:validation").routeId("validation")
+                .errorHandler(noErrorHandler())
                 .bean(ClaimValidator.class, "validate")
                 .choice()
                     .when(simple("${body.rejected}"))
@@ -18,6 +19,7 @@ public class ClaimPipelineRoutes extends RouteBuilder {
                 .end();
 
         from("direct:routing").routeId("routing")
+                .errorHandler(noErrorHandler())
                 .bean(ClaimRouter.class, "route")
                 .to("direct:publish");
     }

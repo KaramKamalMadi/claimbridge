@@ -7,6 +7,10 @@ import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
 import com.claimbridge.claim.Outcome;
 import com.claimbridge.claim.Reason;
+import com.claimbridge.duplicate.ClaimKeyRepository;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -27,6 +31,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
 
 @CamelSpringBootTest
@@ -47,6 +52,12 @@ class PartnerIntakeRouteTest {
 
     @EndpointInject("mock:published")
     MockEndpoint published;
+
+    @Autowired
+    ClaimKeyRepository claimKeys;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @LocalServerPort
     int port;
@@ -147,6 +158,7 @@ class PartnerIntakeRouteTest {
 
     @Test
     void failedProcessingDoesNotBlockARetry() throws Exception {
+        published.expectedMessageCount(2);
         published.whenExchangeReceived(1, exchange -> {
             throw new IllegalStateException("event backbone down");
         });
@@ -157,6 +169,45 @@ class PartnerIntakeRouteTest {
 
         assertThat(failed.getStatusCode().value()).isEqualTo(500);
         assertThat(retried.getStatusCode().value()).isEqualTo(202);
+        published.assertIsSatisfied();
+    }
+
+    @Test
+    void keyIsConfirmedOnceTheClaimIsPublished() {
+        String reference = newReference();
+
+        post(validClaim(reference), null, String.class);
+
+        assertThat(claimKeys.find("PARTNER_API:" + reference)).hasValueSatisfying(key -> assertThat(key.confirmed()).isTrue());
+    }
+
+    @Test
+    void duplicateOfAClaimStillInProgressGets409() throws Exception {
+        published.expectedMessageCount(0);
+        String reference = newReference();
+        insertKey("PARTNER_API:" + reference, UUID.randomUUID(), Instant.now());
+
+        ResponseEntity<String> response = post(validClaim(reference), null, String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(409);
+        assertThat(response.getHeaders().getFirst("Retry-After")).isNotBlank();
+        published.assertIsSatisfied();
+    }
+
+    @Test
+    void claimLeftUnfinishedByACrashIsProcessedWithItsOriginalClaimId() throws Exception {
+        published.expectedMessageCount(1);
+        String reference = newReference();
+        UUID original = UUID.randomUUID();
+        insertKey("PARTNER_API:" + reference, original, Instant.now().minus(Duration.ofMinutes(10)));
+
+        ResponseEntity<ClaimReceipt> response = post(validClaim(reference), null, ClaimReceipt.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        assertThat(response.getBody().claimId()).isEqualTo(original);
+        assertThat(response.getBody().correlationId()).isEqualTo(original.toString());
+        published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class).claimId()).isEqualTo(original);
     }
 
     @Test
@@ -236,6 +287,12 @@ class PartnerIntakeRouteTest {
         String document = client.get().uri("/api-doc").retrieve().body(String.class);
 
         assertThat(document).contains("/claims").contains("openapi");
+    }
+
+    private void insertKey(String key, UUID claimId, Instant receivedAt) {
+        jdbc.sql("insert into claim_key (key, claim_id, received_at, confirmed) values (:key, :claimId, :receivedAt, false)")
+                .param("key", key).param("claimId", claimId).param("receivedAt", Timestamp.from(receivedAt))
+                .update();
     }
 
     private static String newReference() {

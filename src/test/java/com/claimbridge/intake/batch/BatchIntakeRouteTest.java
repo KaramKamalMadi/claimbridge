@@ -20,6 +20,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.camel.CamelContext;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -42,7 +44,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @CamelSpringBootTest
 @UseAdviceWith
 @DirtiesContext
-@SpringBootTest
+@SpringBootTest(properties = {"claimbridge.duplicate-check.lease=1s", "claimbridge.duplicate-check.retry-delay=300ms"})
 @Import(TestcontainersConfiguration.class)
 class BatchIntakeRouteTest {
 
@@ -66,6 +68,9 @@ class BatchIntakeRouteTest {
 
     @Autowired
     ProducerTemplate producer;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @AfterAll
     static void forgetAdvice() {
@@ -173,6 +178,20 @@ class BatchIntakeRouteTest {
         drop("same-reference.csv", HEADER, "B-12;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
 
         published.assertIsSatisfied();
+    }
+
+    @Test
+    void rowStillInProgressIsRetriedUntilTheLeaseHasExpired() throws Exception {
+        published.expectedMessageCount(1);
+        UUID original = UUID.randomUUID();
+        jdbc.sql("insert into claim_key (key, claim_id, received_at, confirmed) values ('BROKER_FILE:B-13', :claimId, now(), false)")
+                .param("claimId", original).update();
+
+        drop("in-progress.csv", HEADER, "B-13;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        published.assertIsSatisfied();
+        assertThat(publishedByReference().get("B-13").claimId()).isEqualTo(original);
+        awaitFile(INBOX.resolve(".done/in-progress.csv"));
     }
 
     @Test

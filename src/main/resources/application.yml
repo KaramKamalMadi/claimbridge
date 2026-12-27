@@ -25,6 +25,8 @@ claimbridge:
     inbox: data/inbox
   duplicate-check:
     retention: 90d
+    lease: 2m
+    retry-delay: 30s
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

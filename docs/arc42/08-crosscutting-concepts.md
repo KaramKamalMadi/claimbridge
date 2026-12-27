@@ -83,6 +83,11 @@ The router adds `AMOUNT_ABOVE_LIMIT` and `LATE_REPORT` for review, and the polic
 
 Rule: business errors are answered, technical errors are retried, nothing is dropped silently.
 
+Errors are handled where a message enters: the entry routes (`partner-api`, `batch-intake`) have the
+error handling, the internal `direct:` routes run with `noErrorHandler()`. Otherwise the internal route's
+default error handler would mark the exception as handled and the entry route could neither answer with
+the right status nor retry.
+
 ## 8.3 Traceability
 
 - Every claim gets a correlation ID: the partner's `X-Correlation-Id` header if given and not blank, otherwise the `claimId`.
@@ -100,6 +105,8 @@ All environment-specific values (URLs, topics, thresholds such as the 2,000 EUR 
 claimbridge:
   duplicate-check:
     retention: 90d                 # keys older than this are deleted (hourly)
+    lease: 2m                      # an unconfirmed key older than this is taken over (crash recovery)
+    retry-delay: 30s               # broker row waiting for a claim still in progress
   routing:
     review-amount-limit: 2000      # EUR; above this a claim goes to review
     max-reporting-delay: 30d       # reported later than this after the loss → review

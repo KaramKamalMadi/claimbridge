@@ -19,7 +19,7 @@ class ClaimKeyCleanupTest {
         ClaimKeyRepository repository = mock(ClaimKeyRepository.class);
         when(repository.deleteReceivedBefore(Instant.parse("2026-09-28T10:00:00Z"))).thenReturn(3);
         ClaimKeyCleanup cleanup = new ClaimKeyCleanup(repository,
-                new DuplicateCheckProperties(Duration.ofDays(90)), Clock.fixed(NOW, ZoneOffset.UTC));
+                new DuplicateCheckProperties(Duration.ofDays(90), Duration.ofMinutes(2), Duration.ofSeconds(30)), Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(cleanup.deleteExpiredKeys()).isEqualTo(3);
     }

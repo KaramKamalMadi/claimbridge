@@ -58,6 +58,8 @@ HTTP/1.1 400 Bad Request
 ```
 
 Claims that go to review get `202` like accepted ones; the decision arrives as an event.
+A claim sent again gets `200` with the claim ID of the first delivery. If the first delivery is still
+being processed, the answer is `409` with `Retry-After: 5`.
 
 ### Broker CSV example
 
