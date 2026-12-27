@@ -35,6 +35,10 @@ public class DuplicateCheckRoutes extends RouteBuilder {
                             .to("direct:routing")
                     .end()
                 .end();
+
+        from("timer:duplicate-key-cleanup?delay=60000&period=3600000").routeId("duplicate-key-cleanup")
+                .bean(ClaimKeyCleanup.class, "deleteExpiredKeys")
+                .log("Deleted ${body} duplicate-check keys older than the retention period");
     }
 
     private void markDuplicate(Exchange exchange) {

@@ -23,6 +23,8 @@ management:
 claimbridge:
   intake:
     inbox: data/inbox
+  duplicate-check:
+    retention: 90d
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

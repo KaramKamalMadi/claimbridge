@@ -76,6 +76,7 @@ intake    │                                 ├─► validation ─► duplic
 | Processing | `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `duplicate-check` |
 | Processing | `duplicate-check` | `direct:duplicate-check` | Idempotent Consumer on `source:externalReference` with `ClaimKeyRepository` ([ADR 0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md)); a repeat is stopped and remembers the first claim ID | new → `routing`; duplicate → stops (REST answers `200` with the first claim ID) |
 | Processing | `routing` | `direct:routing` | `ClaimRouter`: amount above limit or late report → review, else accepted | `claim-publisher` |
+| Housekeeping | `duplicate-key-cleanup` | timer, hourly | Deletes duplicate-check keys older than the retention (90 days) | – |
 | Output | `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
 
 - **Why the REST intake has two routes:** `partner-api` knows HTTP, `partner-intake` only the translation.

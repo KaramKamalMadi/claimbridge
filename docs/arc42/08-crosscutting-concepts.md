@@ -98,6 +98,8 @@ All environment-specific values (URLs, topics, thresholds such as the 2,000 EUR 
 
 ```yaml
 claimbridge:
+  duplicate-check:
+    retention: 90d                 # keys older than this are deleted (hourly)
   routing:
     review-amount-limit: 2000      # EUR; above this a claim goes to review
     max-reporting-delay: 30d       # reported later than this after the loss → review
