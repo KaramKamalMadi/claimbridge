@@ -50,7 +50,7 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                 .end();
 
         from("direct:partner-intake").routeId("partner-intake")
-                .bean(PartnerClaimMapper.class)
+                .bean(PartnerClaimMapper.class, "toClaim")
                 .process(PartnerIntakeRoutes::applyCorrelationId)
                 .log("Received claim ${body.claimId} from partner, reference ${body.externalReference}");
     }
