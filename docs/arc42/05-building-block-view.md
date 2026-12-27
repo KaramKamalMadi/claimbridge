@@ -42,7 +42,7 @@ from("direct:batch-outcome")
     .bean(BatchSummaryWriter.class);
 ```
 
-Packages (by feature, not by layer); `claim`, `intake.rest`, `outcome` and `support` exist, the others follow:
+Packages (by feature, not by layer); `policy` follows with the enrichment, the others exist:
 
 ```
 com.claimbridge
@@ -68,6 +68,7 @@ Keeping HTTP and translation apart lets every later step attach to `partner-inta
 
 | Route | From | Does | To |
 |-------|------|------|----|
+| `batch-intake` | inbox folder (`*.csv`, UTF-8) | Reads the file, checks the header, splits it into rows (Splitter), maps each row with `BrokerCsvMapper`, sets the correlation ID | `validation` per row; file to `.done`, or `.error` if it cannot be read |
 | `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `routing` |
 | `routing` | `direct:routing` | `ClaimRouter`: amount above limit or late report → review, else accepted | `claim-publisher` |
 | `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |

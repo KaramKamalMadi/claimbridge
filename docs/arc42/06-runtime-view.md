@@ -55,6 +55,9 @@ sequenceDiagram
     B->>I: move file to .done
 ```
 
+Current state: reading, header check, splitting and per-row validation and routing are built; the
+batch summary (`batchId`, `batchSize`, counts) follows with the Aggregator.
+
 The batch summary only receives a row after its final outcome is known. A bad row never stops the
 other rows. A file that cannot be parsed at all moves to `.error`.
 

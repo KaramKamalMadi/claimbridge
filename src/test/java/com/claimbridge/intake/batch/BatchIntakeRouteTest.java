@@ -1,0 +1,156 @@
+package com.claimbridge.intake.batch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.claimbridge.claim.Claim;
+import com.claimbridge.claim.ClaimSource;
+import com.claimbridge.claim.Decision;
+import com.claimbridge.claim.Outcome;
+import com.claimbridge.claim.Reason;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.apache.camel.CamelContext;
+import org.apache.camel.EndpointInject;
+import org.apache.camel.builder.AdviceWith;
+import org.apache.camel.component.mock.MockEndpoint;
+import org.apache.camel.test.spring.junit6.CamelSpringBootTest;
+import org.apache.camel.test.spring.junit6.UseAdviceWith;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+@CamelSpringBootTest
+@UseAdviceWith
+@DirtiesContext
+@SpringBootTest
+class BatchIntakeRouteTest {
+
+    private static final String HEADER = "broker_ref;policy_no;loss_date;loss_type;amount_eur;description";
+    private static final String RECENT = LocalDate.now(ZoneId.of("Europe/Berlin")).minusDays(3)
+            .format(DateTimeFormatter.ofPattern("dd.MM.uuuu"));
+    private static final Path INBOX = createInbox();
+
+    private static boolean advised;
+
+    @DynamicPropertySource
+    static void inbox(DynamicPropertyRegistry registry) {
+        registry.add("claimbridge.intake.inbox", INBOX::toString);
+    }
+
+    @Autowired
+    CamelContext camelContext;
+
+    @EndpointInject("mock:published")
+    MockEndpoint published;
+
+    @AfterAll
+    static void forgetAdvice() {
+        advised = false;
+    }
+
+    @BeforeEach
+    void setUp() throws Exception {
+        if (!advised) {
+            AdviceWith.adviceWith(camelContext, "claim-publisher", route -> route.weaveAddLast().to("mock:published"));
+            advised = true;
+        }
+        camelContext.start();
+        published.reset();
+        published.setResultWaitTime(15_000);
+    }
+
+    @Test
+    void processesEveryRowAndMovesFileToDone() throws Exception {
+        published.expectedMessageCount(2);
+
+        drop("good.csv", HEADER,
+                "B-1;POL-12345678;" + RECENT + ";Leitungswasser;1.250,50;Rohrbruch",
+                "B-2;POL-87654321;" + RECENT + ";Sturm;3.900,00;Dach abgedeckt");
+
+        published.assertIsSatisfied();
+        Map<String, Claim> claims = publishedByReference();
+        assertThat(claims.get("B-1").outcome()).isEqualTo(Outcome.accepted());
+        assertThat(claims.get("B-2").outcome()).isEqualTo(Outcome.review(List.of(Reason.AMOUNT_ABOVE_LIMIT)));
+        assertThat(claims.values()).allSatisfy(claim -> assertThat(claim.source()).isEqualTo(ClaimSource.BROKER_FILE));
+        awaitFile(INBOX.resolve(".done/good.csv"));
+    }
+
+    @Test
+    void badRowIsRejectedAndTheOthersContinue() throws Exception {
+        published.expectedMessageCount(3);
+
+        drop("bad-row.csv", HEADER,
+                "B-3;POL-12345678;" + RECENT + ";Feuer;800,00;Küchenbrand",
+                "B-4;POL-12345678;" + RECENT + ";Feuer;;Betrag fehlt",
+                "B-5;POL-12345678;" + RECENT + ";Glas;120,00;Fenster");
+
+        published.assertIsSatisfied();
+        Map<String, Claim> claims = publishedByReference();
+        assertThat(claims.get("B-4").outcome()).isEqualTo(Outcome.rejected(List.of(Reason.MISSING_AMOUNT)));
+        assertThat(claims.get("B-3").outcome().decision()).isEqualTo(Decision.ACCEPTED);
+        assertThat(claims.get("B-5").outcome().decision()).isEqualTo(Decision.ACCEPTED);
+        awaitFile(INBOX.resolve(".done/bad-row.csv"));
+    }
+
+    @Test
+    void fileWithWrongHeaderMovesToErrorAndPublishesNothing() throws Exception {
+        published.expectedMessageCount(0);
+
+        drop("wrong-header.csv", "ref;policy;date;type;amount;text",
+                "B-6;POL-12345678;" + RECENT + ";Feuer;800,00;Küchenbrand");
+
+        awaitFile(INBOX.resolve(".error/wrong-header.csv"));
+        published.assertIsSatisfied();
+    }
+
+    @Test
+    void headerOnlyFileMovesToDone() throws Exception {
+        published.expectedMessageCount(0);
+
+        drop("empty.csv", HEADER);
+
+        awaitFile(INBOX.resolve(".done/empty.csv"));
+        published.assertIsSatisfied();
+    }
+
+    private Map<String, Claim> publishedByReference() {
+        return published.getReceivedExchanges().stream()
+                .map(exchange -> exchange.getMessage().getBody(Claim.class))
+                .collect(Collectors.toMap(Claim::externalReference, Function.identity()));
+    }
+
+    private static void drop(String name, String... lines) throws IOException {
+        Path temp = Files.writeString(INBOX.resolve(name + ".part"), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+        Files.move(temp, INBOX.resolve(name), StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    private static void awaitFile(Path file) throws InterruptedException {
+        for (int i = 0; i < 150 && !Files.exists(file); i++) {
+            Thread.sleep(100);
+        }
+        assertThat(file).exists();
+    }
+
+    private static Path createInbox() {
+        try {
+            return Files.createTempDirectory("claimbridge-inbox");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

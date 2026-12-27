@@ -30,6 +30,8 @@ dependencies {
     implementation("org.apache.camel.springboot:camel-platform-http-starter")
     implementation("org.apache.camel.springboot:camel-jackson-starter")
     implementation("org.apache.camel.springboot:camel-openapi-java-starter")
+    implementation("org.apache.camel.springboot:camel-file-starter")
+    implementation("org.apache.camel.springboot:camel-csv-starter")
 
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")

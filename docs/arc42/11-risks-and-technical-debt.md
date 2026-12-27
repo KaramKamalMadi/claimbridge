@@ -7,3 +7,5 @@
 | 3 | PolicyCore contract is simulated | Real legacy systems behave differently (encodings, faults, slow responses) | WireMock scenarios for timeouts, faults and malformed XML. |
 | 4 | Fixed review thresholds | Business wants to change them often | Configuration properties; rules engine out of scope. |
 | 5 | Two Jackson generations: Camel uses Jackson 2, Spring Boot 4 uses Jackson 3 | JSON settings must be made twice; dates could serialise differently | Camel Jackson configured explicitly (`camel.dataformat.jackson`), route tests check the JSON; remove when Camel moves to Jackson 3 ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)). |
+| 6 | A broker file is read into memory as a whole before splitting | Very large files need much heap | Fine for daily files (P1: 10,000 rows); switch to streaming CSV parsing if files grow. |
+| 7 | A technical error in one row moves the whole file to `.error` after the other rows were already published | Re-delivering the file would publish those rows again | The duplicate check removes repeats once it exists; technical errors get retries and a Dead Letter Channel with Kafka. |

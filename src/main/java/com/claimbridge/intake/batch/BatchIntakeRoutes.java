@@ -1,0 +1,47 @@
+package com.claimbridge.intake.batch;
+
+import com.claimbridge.support.CorrelationId;
+import java.util.List;
+import org.apache.camel.Exchange;
+import org.apache.camel.LoggingLevel;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.dataformat.csv.CsvConstants;
+import org.apache.camel.dataformat.csv.CsvDataFormat;
+import org.springframework.stereotype.Component;
+
+@Component
+public class BatchIntakeRoutes extends RouteBuilder {
+
+    @Override
+    public void configure() {
+        CsvDataFormat brokerCsv = new CsvDataFormat();
+        brokerCsv.setDelimiter(';');
+        brokerCsv.setUseMaps(true);
+        brokerCsv.setCaptureHeaderRecord(true);
+
+        onException(InvalidBatchFileException.class)
+                .logStackTrace(false)
+                .logExhausted(false)
+                .log(LoggingLevel.WARN, "Broker file ${header.CamelFileName} rejected: ${exception.message}");
+
+        from("file:{{claimbridge.intake.inbox}}?antInclude=*.csv&charset=UTF-8"
+                + "&move=.done&moveFailed=.error&readLock=changed&readLockCheckInterval=500")
+                .routeId("batch-intake")
+                .log("Reading broker file ${header.CamelFileName}")
+                .unmarshal(brokerCsv)
+                .process(BatchIntakeRoutes::checkHeader)
+                .split(body())
+                    .bean(BrokerCsvMapper.class, "toClaim")
+                    .process(CorrelationId::apply)
+                    .to("direct:validation")
+                .end()
+                .log("Broker file ${header.CamelFileName} done");
+    }
+
+    private static void checkHeader(Exchange exchange) {
+        List<?> header = exchange.getMessage().getHeader(CsvConstants.HEADER_RECORD, List.class);
+        if (header == null || !header.containsAll(BrokerCsvMapper.COLUMNS)) {
+            throw new InvalidBatchFileException("expected columns " + BrokerCsvMapper.COLUMNS + " but got " + header);
+        }
+    }
+}

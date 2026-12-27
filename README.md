@@ -6,7 +6,8 @@ claimbridge accepts claims from partner systems (REST), broker batch files (CSV)
 with policy data from a legacy policy administration system (SOAP). It validates, de-duplicates and
 routes every claim and publishes the result as an event to Kafka.
 
-> Status: in development. The service starts with Camel and Actuator; the claim routes follow milestone by milestone.
+> Status: in development. Both channels (REST and broker CSV) run through validation and routing;
+> duplicate check, PolicyCore enrichment and Kafka publishing follow.
 
 ## Overview
 
@@ -28,7 +29,8 @@ docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI http://l
 ./gradlew bootRun    # start the service on http://localhost:8080
 curl localhost:8080/actuator/health
 curl -i localhost:8080/claims -H 'Content-Type: application/json' \
-  -d '{"claimNumber":"P-1","policyNo":"POL-12345678","dateOfLoss":"2026-12-01","category":"water","amount":{"value":1250,"currency":"EUR"}}'
+  -d '{"claimNumber":"P-1","policyNo":"POL-12345678","dateOfLoss":"2026-12-20","category":"water","amount":{"value":1250,"currency":"EUR"}}'
+cp my-broker-file.csv data/inbox/   # broker CSV, format in docs/arc42/03-context-and-scope.md
 ```
 
 Continuous integration: [GitHub Actions](.github/workflows/ci.yml) runs `./gradlew build` on every push

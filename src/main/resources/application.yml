@@ -17,6 +17,8 @@ management:
         include: health,info
 
 claimbridge:
+  intake:
+    inbox: data/inbox
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

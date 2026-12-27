@@ -14,6 +14,8 @@
 
 `docker compose up -d --wait` starts the infrastructure in [`compose.yaml`](../../compose.yaml) and waits for the
 health checks. Postgres uses host port 5433 so it does not clash with a local PostgreSQL on 5432.
+The broker inbox is the folder `claimbridge.intake.inbox` (default `data/inbox`, git-ignored); processed
+files move to `data/inbox/.done`, unreadable ones to `data/inbox/.error`.
 Kafka has two listeners: `localhost:9092` for the service on the host and `kafka:29092` for other containers.
 
 A production deployment (Kubernetes, managed Kafka) is out of scope for this project.
