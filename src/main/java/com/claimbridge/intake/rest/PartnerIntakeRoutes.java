@@ -1,9 +1,9 @@
 package com.claimbridge.intake.rest;
 
-import static com.claimbridge.support.Headers.CORRELATION_ID;
 import static org.apache.camel.builder.PredicateBuilder.not;
 
 import com.claimbridge.claim.Claim;
+import com.claimbridge.support.CorrelationId;
 import java.util.Map;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
@@ -32,14 +32,14 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                     .produces("application/json")
                     .type(PartnerClaimRequest.class)
                     .outType(ClaimReceipt.class)
-                    .param().name(CORRELATION_ID).type(RestParamType.header)
+                    .param().name(CorrelationId.HEADER).type(RestParamType.header)
                         .required(false).description("Caller's correlation ID; generated if missing").endParam()
                     .responseMessage().code(202).message("Claim received").endResponseMessage()
                     .responseMessage().code(400).message("Body missing, not valid JSON, or a field has the wrong type").endResponseMessage()
                     .to("direct:partner-api");
 
         from("direct:partner-api").routeId("partner-api")
-                .removeHeaders("*", CORRELATION_ID)
+                .removeHeaders("*", CorrelationId.HEADER)
                 .choice()
                     .when(not(body().isInstanceOf(PartnerClaimRequest.class)))
                         .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
@@ -51,22 +51,14 @@ public class PartnerIntakeRoutes extends RouteBuilder {
 
         from("direct:partner-intake").routeId("partner-intake")
                 .bean(PartnerClaimMapper.class, "toClaim")
-                .process(PartnerIntakeRoutes::applyCorrelationId)
+                .process(CorrelationId::apply)
                 .log("Received claim ${body.claimId} from partner, reference ${body.externalReference}");
     }
 
     private static void toReceipt(Exchange exchange) {
         Message message = exchange.getMessage();
         Claim claim = message.getBody(Claim.class);
-        message.setBody(new ClaimReceipt(claim.claimId(), message.getHeader(CORRELATION_ID, String.class)));
+        message.setBody(new ClaimReceipt(claim.claimId(), message.getHeader(CorrelationId.HEADER, String.class)));
         message.setHeader(Exchange.HTTP_RESPONSE_CODE, 202);
-    }
-
-    private static void applyCorrelationId(Exchange exchange) {
-        Message message = exchange.getMessage();
-        String callerId = message.getHeader(CORRELATION_ID, String.class);
-        if (callerId == null || callerId.isBlank()) {
-            message.setHeader(CORRELATION_ID, message.getBody(Claim.class).claimId().toString());
-        }
     }
 }
