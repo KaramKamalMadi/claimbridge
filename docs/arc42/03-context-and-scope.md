@@ -57,4 +57,15 @@ HTTP/1.1 400 Bad Request
 {"error": "Claim is invalid", "claimId": "5b0e…", "reasons": ["INVALID_POLICY_NUMBER", "MISSING_LOSS_TYPE"]}
 ```
 
-Claims that go to review get `202` like accepted ones; the decision arrives as an event. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).
+Claims that go to review get `202` like accepted ones; the decision arrives as an event.
+
+### Broker CSV example
+
+```csv
+broker_ref;policy_no;loss_date;loss_type;amount_eur;description
+B-0815-17;POL-12345678;01.12.2026;Leitungswasser;1.250,50;Rohrbruch in der Küche
+B-0815-18;POL-87654321;03.12.2026;Sturm;3.900,00;Dach abgedeckt
+```
+
+The header row is required and must contain exactly these columns (order does not matter). The field
+mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator). The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).

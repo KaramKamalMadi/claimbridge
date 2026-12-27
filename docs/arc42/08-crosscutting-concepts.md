@@ -37,7 +37,19 @@ partner can add fields without breaking the integration.
 | `amount.value`, `amount.currency` | `claimedAmount` | missing `amount` → empty |
 | `description` | `description` | as is |
 
-The broker CSV mapping is added with the batch intake.
+| Broker CSV column | Canonical field | Rule |
+|-------------------|-----------------|------|
+| – | `claimId` | new UUID |
+| – | `source` | `BROKER_FILE` |
+| `broker_ref` | `externalReference` | trimmed; blank → empty |
+| `policy_no` | `policyNumber` | trimmed |
+| `loss_date` (`dd.MM.yyyy`) | `lossDate` | other formats → empty |
+| – | `reportedAt` | time the row is read |
+| `loss_type` (German) | `lossType` | Leitungswasser → `WATER`, Feuer → `FIRE`, Sturm → `STORM`, Diebstahl → `THEFT`, Glas → `GLASS`, Sonstiges → `OTHER`; case-insensitive; unknown → empty |
+| `amount_eur` (`1.250,50`) | `claimedAmount` | German decimal comma, optional thousands dots, currency EUR; unreadable → empty |
+| `description` | `description` | blank → empty |
+
+In CSV everything is text, so the mapper cannot fail on types; validation reports what stayed empty.
 
 ### Validation rules and reason codes
 
