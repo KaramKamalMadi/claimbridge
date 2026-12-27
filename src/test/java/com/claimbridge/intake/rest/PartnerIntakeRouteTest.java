@@ -7,7 +7,7 @@ import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
 import com.claimbridge.claim.Outcome;
 import com.claimbridge.claim.Reason;
-import com.claimbridge.duplicate.ClaimKeyRepository;
+import com.claimbridge.duplicate.ReceivedClaimRepository;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,7 +54,7 @@ class PartnerIntakeRouteTest {
     MockEndpoint published;
 
     @Autowired
-    ClaimKeyRepository claimKeys;
+    ReceivedClaimRepository receivedClaims;
 
     @Autowired
     JdbcClient jdbc;
@@ -178,7 +178,7 @@ class PartnerIntakeRouteTest {
 
         post(validClaim(reference), null, String.class);
 
-        assertThat(claimKeys.find("PARTNER_API:" + reference)).hasValueSatisfying(key -> assertThat(key.confirmed()).isTrue());
+        assertThat(receivedClaims.find("PARTNER_API:" + reference)).hasValueSatisfying(received -> assertThat(received.confirmed()).isTrue());
     }
 
     @Test
@@ -290,7 +290,7 @@ class PartnerIntakeRouteTest {
     }
 
     private void insertKey(String key, UUID claimId, Instant receivedAt) {
-        jdbc.sql("insert into claim_key (key, claim_id, received_at, confirmed) values (:key, :claimId, :receivedAt, false)")
+        jdbc.sql("insert into received_claim (delivery_key, claim_id, received_at, confirmed) values (:key, :claimId, :receivedAt, false)")
                 .param("key", key).param("claimId", claimId).param("receivedAt", Timestamp.from(receivedAt))
                 .update();
     }

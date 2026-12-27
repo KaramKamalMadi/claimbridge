@@ -90,7 +90,7 @@ sequenceDiagram
 
 ## 6.4 Same claim delivered twice
 
-The duplicate check finds the key `source:externalReference` in `claim_key` and stops the claim; the same reference from the other channel is a different key. For a batch row it reports `duplicate` to the batch summary (with the Aggregator; until then it is logged).
+The duplicate check finds the key `source:externalReference` in `received_claim` and stops the claim; the same reference from the other channel is a different key. For a batch row it reports `duplicate` to the batch summary (with the Aggregator; until then it is logged).
 The REST caller gets `200 OK` with the claim ID of the first delivery; no second event is published.
 
 Two special cases ([ADR 0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md)):

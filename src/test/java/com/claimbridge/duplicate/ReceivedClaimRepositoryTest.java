@@ -26,14 +26,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({TestcontainersConfiguration.class, ClaimKeyRepository.class, ClaimKeyRepositoryTest.Settings.class})
-class ClaimKeyRepositoryTest {
+@Import({TestcontainersConfiguration.class, ReceivedClaimRepository.class, ReceivedClaimRepositoryTest.Settings.class})
+class ReceivedClaimRepositoryTest {
 
     private static final Instant NOW = Instant.parse("2026-12-27T10:00:00Z");
     private static final Duration LEASE = Duration.ofMinutes(2);
 
     @Autowired
-    ClaimKeyRepository repository;
+    ReceivedClaimRepository repository;
 
     @Autowired
     JdbcClient jdbc;
@@ -53,8 +53,8 @@ class ClaimKeyRepositoryTest {
         repository.add(first, "PARTNER_API:P-2");
         repository.add(second, "PARTNER_API:P-2");
 
-        assertThat(first.getProperty(ClaimKeyRepository.OWNED_CLAIM_ID)).isEqualTo(claimId);
-        assertThat(second.getProperty(ClaimKeyRepository.OWNED_CLAIM_ID)).isNull();
+        assertThat(first.getProperty(ReceivedClaimRepository.OWNED_CLAIM_ID)).isEqualTo(claimId);
+        assertThat(second.getProperty(ReceivedClaimRepository.OWNED_CLAIM_ID)).isNull();
     }
 
     @Test
@@ -63,9 +63,9 @@ class ClaimKeyRepositoryTest {
         Exchange exchange = exchangeFor(claimId);
         repository.add(exchange, "PARTNER_API:P-3");
 
-        assertThat(repository.find("PARTNER_API:P-3")).contains(new ClaimKey(claimId, false));
+        assertThat(repository.find("PARTNER_API:P-3")).contains(new ReceivedClaim(claimId, false));
         repository.confirm(exchange, "PARTNER_API:P-3");
-        assertThat(repository.find("PARTNER_API:P-3")).contains(new ClaimKey(claimId, true));
+        assertThat(repository.find("PARTNER_API:P-3")).contains(new ReceivedClaim(claimId, true));
         assertThat(repository.find("PARTNER_API:unknown")).isEmpty();
     }
 
@@ -77,7 +77,7 @@ class ClaimKeyRepositoryTest {
 
         assertThat(repository.confirm(duplicate, "PARTNER_API:P-4")).isFalse();
         assertThat(repository.remove(duplicate, "PARTNER_API:P-4")).isFalse();
-        assertThat(repository.find("PARTNER_API:P-4")).hasValueSatisfying(key -> assertThat(key.confirmed()).isFalse());
+        assertThat(repository.find("PARTNER_API:P-4")).hasValueSatisfying(received -> assertThat(received.confirmed()).isFalse());
     }
 
     @Test
@@ -96,8 +96,8 @@ class ClaimKeyRepositoryTest {
         Exchange retry = exchangeFor(UUID.randomUUID());
 
         assertThat(repository.add(retry, "PARTNER_API:P-6")).isTrue();
-        assertThat(retry.getProperty(ClaimKeyRepository.OWNED_CLAIM_ID)).isEqualTo(original);
-        assertThat(repository.find("PARTNER_API:P-6")).contains(new ClaimKey(original, false));
+        assertThat(retry.getProperty(ReceivedClaimRepository.OWNED_CLAIM_ID)).isEqualTo(original);
+        assertThat(repository.find("PARTNER_API:P-6")).contains(new ReceivedClaim(original, false));
     }
 
     @Test
@@ -129,7 +129,7 @@ class ClaimKeyRepositoryTest {
     }
 
     private void insertKey(String key, UUID claimId, boolean confirmed, Instant receivedAt) {
-        jdbc.sql("insert into claim_key (key, claim_id, received_at, confirmed) values (:key, :claimId, :receivedAt, :confirmed)")
+        jdbc.sql("insert into received_claim (delivery_key, claim_id, received_at, confirmed) values (:key, :claimId, :receivedAt, :confirmed)")
                 .param("key", key).param("claimId", claimId)
                 .param("receivedAt", Timestamp.from(receivedAt)).param("confirmed", confirmed)
                 .update();

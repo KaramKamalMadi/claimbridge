@@ -13,10 +13,10 @@ public class DuplicateCheckRoutes extends RouteBuilder {
 
     public static final String DUPLICATE_OF = "claimbridge.duplicateOf";
 
-    private final ClaimKeyRepository claimKeys;
+    private final ReceivedClaimRepository receivedClaims;
 
-    public DuplicateCheckRoutes(ClaimKeyRepository claimKeys) {
-        this.claimKeys = claimKeys;
+    public DuplicateCheckRoutes(ReceivedClaimRepository receivedClaims) {
+        this.receivedClaims = receivedClaims;
     }
 
     public static String keyOf(Claim claim) {
@@ -29,8 +29,8 @@ public class DuplicateCheckRoutes extends RouteBuilder {
                 .errorHandler(noErrorHandler())
                 .removeProperty(Exchange.DUPLICATE_MESSAGE)
                 .removeProperty(DUPLICATE_OF)
-                .removeProperty(ClaimKeyRepository.OWNED_CLAIM_ID)
-                .idempotentConsumer(method(DuplicateCheckRoutes.class, "keyOf"), claimKeys)
+                .removeProperty(ReceivedClaimRepository.OWNED_CLAIM_ID)
+                .idempotentConsumer(method(DuplicateCheckRoutes.class, "keyOf"), receivedClaims)
                     .skipDuplicate(false)
                     .removeOnFailure(true)
                     .completionEager(true)
@@ -45,15 +45,15 @@ public class DuplicateCheckRoutes extends RouteBuilder {
                     .end()
                 .end();
 
-        from("timer:duplicate-key-cleanup?delay=60000&period=3600000").routeId("duplicate-key-cleanup")
-                .bean(ClaimKeyCleanup.class, "deleteExpiredKeys")
-                .log("Deleted ${body} duplicate-check keys older than the retention period");
+        from("timer:received-claim-cleanup?delay=60000&period=3600000").routeId("received-claim-cleanup")
+                .bean(ReceivedClaimCleanup.class, "deleteExpired")
+                .log("Deleted ${body} received claims older than the retention period");
     }
 
     private void handleDuplicate(Exchange exchange) {
         String key = keyOf(exchange.getMessage().getBody(Claim.class));
-        ClaimKey first = claimKeys.find(key)
-                .filter(ClaimKey::confirmed)
+        ReceivedClaim first = receivedClaims.find(key)
+                .filter(ReceivedClaim::confirmed)
                 .orElseThrow(() -> new ClaimInProgressException(key));
         exchange.setProperty(DUPLICATE_OF, first.claimId());
     }
@@ -61,7 +61,7 @@ public class DuplicateCheckRoutes extends RouteBuilder {
     private static void useOwnedClaimId(Exchange exchange) {
         Message message = exchange.getMessage();
         Claim claim = message.getBody(Claim.class);
-        UUID owned = exchange.getProperty(ClaimKeyRepository.OWNED_CLAIM_ID, UUID.class);
+        UUID owned = exchange.getProperty(ReceivedClaimRepository.OWNED_CLAIM_ID, UUID.class);
         if (owned.equals(claim.claimId())) {
             return;
         }

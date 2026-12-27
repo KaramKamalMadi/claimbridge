@@ -27,7 +27,7 @@ class ClaimbridgeApplicationTests {
 
     @Test
     void databaseSchemaIsMigrated() {
-        Integer tables = jdbc.sql("select count(*) from information_schema.tables where table_name = 'claim_key'")
+        Integer tables = jdbc.sql("select count(*) from information_schema.tables where table_name = 'received_claim'")
                 .query(Integer.class).single();
 
         assertThat(tables).isEqualTo(1);

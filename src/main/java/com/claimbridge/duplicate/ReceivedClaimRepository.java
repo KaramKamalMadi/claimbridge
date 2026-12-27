@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepository {
+public class ReceivedClaimRepository extends ServiceSupport implements IdempotentRepository {
 
     public static final String OWNED_CLAIM_ID = "claimbridge.ownedClaimId";
 
@@ -21,7 +21,7 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
     private final Clock clock;
     private final DuplicateCheckProperties properties;
 
-    public ClaimKeyRepository(JdbcClient jdbc, Clock clock, DuplicateCheckProperties properties) {
+    public ReceivedClaimRepository(JdbcClient jdbc, Clock clock, DuplicateCheckProperties properties) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.properties = properties;
@@ -31,10 +31,10 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
     public boolean add(Exchange exchange, String key) {
         Instant now = clock.instant();
         Optional<UUID> owned = jdbc.sql("""
-                        insert into claim_key (key, claim_id, received_at, confirmed)
+                        insert into received_claim (delivery_key, claim_id, received_at, confirmed)
                         values (:key, :claimId, :now, false)
-                        on conflict (key) do update set received_at = excluded.received_at
-                            where not claim_key.confirmed and claim_key.received_at < :leaseExpiredBefore
+                        on conflict (delivery_key) do update set received_at = excluded.received_at
+                            where not received_claim.confirmed and received_claim.received_at < :leaseExpiredBefore
                         returning claim_id""")
                 .param("key", key)
                 .param("claimId", exchange.getMessage().getBody(Claim.class).claimId())
@@ -49,7 +49,7 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
     @Override
     public boolean confirm(Exchange exchange, String key) {
         UUID owned = exchange.getProperty(OWNED_CLAIM_ID, UUID.class);
-        return owned != null && jdbc.sql("update claim_key set confirmed = true where key = :key and claim_id = :claimId")
+        return owned != null && jdbc.sql("update received_claim set confirmed = true where delivery_key = :key and claim_id = :claimId")
                 .param("key", key)
                 .param("claimId", owned)
                 .update() == 1;
@@ -58,7 +58,7 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
     @Override
     public boolean remove(Exchange exchange, String key) {
         UUID owned = exchange.getProperty(OWNED_CLAIM_ID, UUID.class);
-        return owned != null && jdbc.sql("delete from claim_key where key = :key and claim_id = :claimId and not confirmed")
+        return owned != null && jdbc.sql("delete from received_claim where delivery_key = :key and claim_id = :claimId and not confirmed")
                 .param("key", key)
                 .param("claimId", owned)
                 .update() == 1;
@@ -86,18 +86,18 @@ public class ClaimKeyRepository extends ServiceSupport implements IdempotentRepo
 
     @Override
     public void clear() {
-        jdbc.sql("delete from claim_key").update();
+        jdbc.sql("delete from received_claim").update();
     }
 
-    public Optional<ClaimKey> find(String key) {
-        return jdbc.sql("select claim_id, confirmed from claim_key where key = :key")
+    public Optional<ReceivedClaim> find(String key) {
+        return jdbc.sql("select claim_id, confirmed from received_claim where delivery_key = :key")
                 .param("key", key)
-                .query((rs, row) -> new ClaimKey(rs.getObject("claim_id", UUID.class), rs.getBoolean("confirmed")))
+                .query((rs, row) -> new ReceivedClaim(rs.getObject("claim_id", UUID.class), rs.getBoolean("confirmed")))
                 .optional();
     }
 
     public int deleteReceivedBefore(Instant cutoff) {
-        return jdbc.sql("delete from claim_key where received_at < :cutoff")
+        return jdbc.sql("delete from received_claim where received_at < :cutoff")
                 .param("cutoff", Timestamp.from(cutoff))
                 .update();
     }

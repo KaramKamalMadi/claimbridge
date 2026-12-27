@@ -26,7 +26,7 @@ authentication of partners (handled by an API gateway in front of claimbridge).
 | claimbridge → PolicyCore | SOAP 1.1 over HTTPS, WSDL-first | Operation `GetPolicy`; fault `PolicyNotFound` |
 | claimbridge → Kafka | Kafka protocol, JSON values, key = claim ID | At-least-once delivery, consumers must be idempotent |
 | Consumers → Kafka | Kafka protocol | Downstream systems poll their topics; claimbridge does not call them |
-| claimbridge → PostgreSQL | JDBC | Claims, duplicate-check keys, audit, summaries |
+| claimbridge → PostgreSQL | JDBC | Received claims (duplicate check), audit, summaries |
 | Monitoring → claimbridge | HTTP pull (scrape), Spring Boot Actuator, Prometheus format | Prometheus calls `/actuator/prometheus`; `/actuator/health` for liveness and readiness |
 
 ### Partner API example

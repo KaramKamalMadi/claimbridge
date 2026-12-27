@@ -7,7 +7,7 @@
 | Building block | Responsibility |
 |----------------|----------------|
 | claimbridge service | All routes: intake, translation, validation, duplicate check, enrichment, routing, events, audit. |
-| claimbridge database | Claims, duplicate-check keys, audit trail, batch summaries. Schema owned by the service (Flyway). |
+| claimbridge database | Received claims (duplicate check), audit trail, batch summaries. Schema owned by the service (Flyway). |
 | Broker inbox | Folder the batch route polls. |
 
 ## 5.2 Level 2: claimbridge service
@@ -74,9 +74,9 @@ intake    │                                 ├─► validation ─► duplic
 | Intake (REST) | `partner-intake` | `direct:partner-intake` | Maps the partner JSON to `Claim` (Message Translator), sets the correlation ID | `validation` |
 | Intake (file) | `batch-intake` | inbox folder (`*.csv`, UTF-8) | Reads the file, checks the header, splits it into rows (Splitter), maps each row with `BrokerCsvMapper`, sets the correlation ID | `validation` per row; file to `.done`, or `.error` if it cannot be read |
 | Processing | `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `duplicate-check` |
-| Processing | `duplicate-check` | `direct:duplicate-check` | Idempotent Consumer on `source:externalReference` with `ClaimKeyRepository` ([ADR 0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md)); the key is confirmed once the claim is published; a repeat of a confirmed key is stopped, a repeat of a key still in progress fails with `ClaimInProgressException` | new → `routing`; duplicate → stops (REST `200` with the first claim ID); in progress → REST `409`, broker row retried |
+| Processing | `duplicate-check` | `direct:duplicate-check` | Idempotent Consumer on `source:externalReference` with `ReceivedClaimRepository` (table `received_claim`) ([ADR 0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md)); the key is confirmed once the claim is published; a repeat of a confirmed key is stopped, a repeat of a key still in progress fails with `ClaimInProgressException` | new → `routing`; duplicate → stops (REST `200` with the first claim ID); in progress → REST `409`, broker row retried |
 | Processing | `routing` | `direct:routing` | `ClaimRouter`: amount above limit or late report → review, else accepted | `claim-publisher` |
-| Housekeeping | `duplicate-key-cleanup` | timer, hourly | Deletes duplicate-check keys older than the retention (90 days) | – |
+| Housekeeping | `received-claim-cleanup` | timer, hourly | Deletes received claims older than the retention (90 days) | – |
 | Output | `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
 
 - **Why the REST intake has two routes:** `partner-api` knows HTTP, `partner-intake` only the translation.

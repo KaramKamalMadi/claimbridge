@@ -184,7 +184,7 @@ class BatchIntakeRouteTest {
     void rowStillInProgressIsRetriedUntilTheLeaseHasExpired() throws Exception {
         published.expectedMessageCount(1);
         UUID original = UUID.randomUUID();
-        jdbc.sql("insert into claim_key (key, claim_id, received_at, confirmed) values ('BROKER_FILE:B-13', :claimId, now(), false)")
+        jdbc.sql("insert into received_claim (delivery_key, claim_id, received_at, confirmed) values ('BROKER_FILE:B-13', :claimId, now(), false)")
                 .param("claimId", original).update();
 
         drop("in-progress.csv", HEADER, "B-13;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");

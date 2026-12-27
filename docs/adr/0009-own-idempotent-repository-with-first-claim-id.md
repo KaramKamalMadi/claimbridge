@@ -14,8 +14,9 @@ belongs to.
 ## Decision
 
 Keep the Idempotent Consumer EIP, the key `source:externalReference`, PostgreSQL and the 90-day
-retention from ADR 0003, but back the EIP with our own repository `ClaimKeyRepository` on the table
-`claim_key (key, claim_id, received_at)`, created by Flyway.
+retention from ADR 0003, but back the EIP with our own repository `ReceivedClaimRepository` on the table
+`received_claim (delivery_key, claim_id, received_at, confirmed)`, created by Flyway. One row means
+"a claim with this delivery key has been received, under this claim ID, and is finished or still in progress".
 
 - A key is stored **unconfirmed** with `insert … on conflict (key) do …`, so of two deliveries that see the
   same claim at the same moment exactly one wins. The winner is the key's **owner** (exchange property
@@ -45,5 +46,5 @@ retention from ADR 0003, but back the EIP with our own repository `ClaimKeyRepos
   against PostgreSQL.
 - Delivery to Kafka is at-least-once: after a crash between publishing and confirming, the claim is
   published again with the same claim ID.
-- `claim_key` is both the duplicate check and the lookup "which claim ID did this delivery get".
+- `received_claim` is both the duplicate check and the lookup "which claim ID did this delivery get".
 - Keys older than the retention are deleted by a scheduled route, so the table does not grow forever.
