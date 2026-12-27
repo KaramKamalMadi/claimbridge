@@ -67,5 +67,6 @@ B-0815-17;POL-12345678;01.12.2026;Leitungswasser;1.250,50;Rohrbruch in der Küch
 B-0815-18;POL-87654321;03.12.2026;Sturm;3.900,00;Dach abgedeckt
 ```
 
-The header row is required and must contain exactly these columns (order does not matter). The field
-mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator). The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).
+The header row is required and must contain these columns; order does not matter and extra columns are
+ignored. Files are read as UTF-8, with or without byte order mark (Excel "CSV UTF-8"); the extension
+`.csv` is matched case-insensitively. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).

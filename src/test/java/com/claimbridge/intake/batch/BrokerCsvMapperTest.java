@@ -54,6 +54,12 @@ class BrokerCsvMapperTest {
     }
 
     @Test
+    void keepsNegativeAmountsForValidation() {
+        assertThat(mapper.toClaim(row("amount_eur", "-50,00")).claimedAmount())
+                .isEqualTo(new Money(new BigDecimal("-50.00"), "EUR"));
+    }
+
+    @Test
     void unreadableValuesBecomeEmpty() {
         Claim claim = mapper.toClaim(row("loss_date", "2026-12-01", "amount_eur", "abc"));
 

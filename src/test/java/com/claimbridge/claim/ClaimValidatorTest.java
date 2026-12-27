@@ -61,6 +61,12 @@ class ClaimValidatorTest {
     }
 
     @Test
+    void negativeAmountInForeignCurrencyReportsBothProblems() {
+        assertThat(validator.check(valid(b -> b.amount = new Money(new BigDecimal("-10"), "USD"))))
+                .containsExactly(Reason.INVALID_AMOUNT, Reason.UNSUPPORTED_CURRENCY);
+    }
+
+    @Test
     void descriptionIsLimitedTo2000Characters() {
         assertThat(validator.check(valid(b -> b.description = "x".repeat(2000)))).isEmpty();
         assertThat(validator.check(valid(b -> b.description = "x".repeat(2001)))).containsExactly(Reason.DESCRIPTION_TOO_LONG);

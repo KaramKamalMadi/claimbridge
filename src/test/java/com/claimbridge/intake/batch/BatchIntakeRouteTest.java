@@ -119,6 +119,27 @@ class BatchIntakeRouteTest {
     }
 
     @Test
+    void readsFileWithByteOrderMark() throws Exception {
+        published.expectedMessageCount(1);
+
+        drop("excel-export.csv", "\uFEFF" + HEADER, "B-7;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        published.assertIsSatisfied();
+        assertThat(publishedByReference().get("B-7").outcome()).isEqualTo(Outcome.accepted());
+        awaitFile(INBOX.resolve(".done/excel-export.csv"));
+    }
+
+    @Test
+    void readsUpperCaseFileExtension() throws Exception {
+        published.expectedMessageCount(1);
+
+        drop("UPPER.CSV", HEADER, "B-8;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        published.assertIsSatisfied();
+        awaitFile(INBOX.resolve(".done/UPPER.CSV"));
+    }
+
+    @Test
     void headerOnlyFileMovesToDone() throws Exception {
         published.expectedMessageCount(0);
 

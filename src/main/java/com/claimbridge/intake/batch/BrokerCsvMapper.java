@@ -25,7 +25,7 @@ public class BrokerCsvMapper {
 
     private static final DateTimeFormatter GERMAN_DATE =
             DateTimeFormatter.ofPattern("dd.MM.uuuu").withResolverStyle(ResolverStyle.STRICT);
-    private static final Pattern GERMAN_AMOUNT = Pattern.compile("\\d{1,3}(\\.\\d{3})*(,\\d+)?|\\d+(,\\d+)?");
+    private static final Pattern GERMAN_AMOUNT = Pattern.compile("-?(\\d{1,3}(\\.\\d{3})*(,\\d+)?|\\d+(,\\d+)?)");
     private static final Map<String, LossType> LOSS_TYPES = Map.of(
             "leitungswasser", LossType.WATER,
             "feuer", LossType.FIRE,

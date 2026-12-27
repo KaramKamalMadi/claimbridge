@@ -46,7 +46,7 @@ partner can add fields without breaking the integration.
 | `loss_date` (`dd.MM.yyyy`) | `lossDate` | other formats → empty |
 | – | `reportedAt` | time the row is read |
 | `loss_type` (German) | `lossType` | Leitungswasser → `WATER`, Feuer → `FIRE`, Sturm → `STORM`, Diebstahl → `THEFT`, Glas → `GLASS`, Sonstiges → `OTHER`; case-insensitive; unknown → empty |
-| `amount_eur` (`1.250,50`) | `claimedAmount` | German decimal comma, optional thousands dots, currency EUR; unreadable → empty |
+| `amount_eur` (`1.250,50`) | `claimedAmount` | German decimal comma, optional thousands dots, optional minus sign (kept, so validation reports `INVALID_AMOUNT`), currency EUR; unreadable → empty |
 | `description` | `description` | blank → empty |
 
 In CSV everything is text, so the mapper cannot fail on types; validation reports what stayed empty.

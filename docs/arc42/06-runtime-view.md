@@ -59,7 +59,13 @@ Current state: reading, header check, splitting and per-row validation and routi
 batch summary (`batchId`, `batchSize`, counts) follows with the Aggregator.
 
 The batch summary only receives a row after its final outcome is known. A bad row never stops the
-other rows. A file that cannot be parsed at all moves to `.error`.
+other rows. Two kinds of bad input are handled differently:
+
+- A row with a wrong **value** (missing amount, unknown policy number format) is a business error: that row
+  is rejected with its reasons, the other rows continue.
+- A file with a wrong **structure** (required columns missing, broken CSV syntax such as an unclosed quote)
+  cannot be read reliably: the whole file moves to `.error` and no row is published, so the broker can fix
+  and resend it as a whole.
 
 ## 6.3 PolicyCore is down
 

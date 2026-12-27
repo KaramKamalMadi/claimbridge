@@ -24,10 +24,11 @@ public class BatchIntakeRoutes extends RouteBuilder {
                 .logExhausted(false)
                 .log(LoggingLevel.WARN, "Broker file ${header.CamelFileName} rejected: ${exception.message}");
 
-        from("file:{{claimbridge.intake.inbox}}?antInclude=*.csv&charset=UTF-8"
+        from("file:{{claimbridge.intake.inbox}}?antInclude=*.csv&antFilterCaseSensitive=false&charset=UTF-8"
                 + "&move=.done&moveFailed=.error&readLock=changed&readLockCheckInterval=500")
                 .routeId("batch-intake")
                 .log("Reading broker file ${header.CamelFileName}")
+                .process(BatchIntakeRoutes::stripByteOrderMark)
                 .unmarshal(brokerCsv)
                 .process(BatchIntakeRoutes::checkHeader)
                 .split(body())
@@ -36,6 +37,13 @@ public class BatchIntakeRoutes extends RouteBuilder {
                     .to("direct:validation")
                 .end()
                 .log("Broker file ${header.CamelFileName} done");
+    }
+
+    private static void stripByteOrderMark(Exchange exchange) {
+        String content = exchange.getMessage().getBody(String.class);
+        if (content != null && content.startsWith("\uFEFF")) {
+            exchange.getMessage().setBody(content.substring(1));
+        }
     }
 
     private static void checkHeader(Exchange exchange) {

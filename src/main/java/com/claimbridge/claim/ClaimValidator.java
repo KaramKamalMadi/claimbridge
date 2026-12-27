@@ -51,9 +51,12 @@ public class ClaimValidator {
     private static void checkAmount(Money amount, List<Reason> reasons) {
         if (amount == null || amount.amount() == null) {
             reasons.add(Reason.MISSING_AMOUNT);
-        } else if (amount.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+        if (amount.amount().compareTo(BigDecimal.ZERO) <= 0) {
             reasons.add(Reason.INVALID_AMOUNT);
-        } else if (!"EUR".equals(amount.currency())) {
+        }
+        if (!"EUR".equals(amount.currency())) {
             reasons.add(Reason.UNSUPPORTED_CURRENCY);
         }
     }
