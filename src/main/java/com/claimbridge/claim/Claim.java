@@ -13,5 +13,15 @@ public record Claim(
         Instant reportedAt,
         LossType lossType,
         Money claimedAmount,
-        String description) {
+        String description,
+        Outcome outcome) {
+
+    public Claim withOutcome(Outcome newOutcome) {
+        return new Claim(claimId, source, externalReference, policyNumber, lossDate, reportedAt, lossType,
+                claimedAmount, description, newOutcome);
+    }
+
+    public boolean isRejected() {
+        return outcome != null && outcome.decision() == Decision.REJECTED;
+    }
 }

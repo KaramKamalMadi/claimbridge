@@ -43,7 +43,7 @@ class CorrelationIdTest {
 
     private static Exchange exchangeWithHeader(String correlationId) {
         Exchange exchange = new DefaultExchange(new DefaultCamelContext());
-        exchange.getMessage().setBody(new Claim(CLAIM_ID, ClaimSource.PARTNER_API, "P-1", null, null, null, null, null, null));
+        exchange.getMessage().setBody(new Claim(CLAIM_ID, ClaimSource.PARTNER_API, "P-1", null, null, null, null, null, null, null));
         exchange.getMessage().setHeader(CorrelationId.HEADER, correlationId);
         return exchange;
     }

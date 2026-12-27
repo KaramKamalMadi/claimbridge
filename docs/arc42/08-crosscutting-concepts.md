@@ -14,7 +14,7 @@
 | `claimedAmount` | decimal + currency (EUR) | > 0 |
 | `description` | string, max 2,000 chars | |
 | `policy` | object, filled by enrichment | holder, status, coverage period, product |
-| `outcome` | enum `ACCEPTED`, `REVIEW`, `REJECTED` + reasons | Filled by the router |
+| `outcome` | `decision` (`ACCEPTED`, `REVIEW`, `REJECTED`) + list of reason codes | Empty until validation rejects or the router decides |
 
 ### Channel mappings (Message Translator)
 
@@ -39,11 +39,30 @@ partner can add fields without breaking the integration.
 
 The broker CSV mapping is added with the batch intake.
 
+### Validation rules and reason codes
+
+Validation checks every rule and reports all failures together. Each failure is a reason code the
+sender can act on.
+
+| Rule | Reason code |
+|------|-------------|
+| `externalReference` present | `MISSING_REFERENCE` |
+| `policyNumber` is `POL-` + 8 digits | `INVALID_POLICY_NUMBER` |
+| `lossDate` present | `MISSING_LOSS_DATE` |
+| `lossDate` not after today (Europe/Berlin) | `LOSS_DATE_IN_FUTURE` |
+| `lossType` present and known | `MISSING_LOSS_TYPE` |
+| `claimedAmount` present | `MISSING_AMOUNT` |
+| `claimedAmount` > 0 | `INVALID_AMOUNT` |
+| currency is EUR | `UNSUPPORTED_CURRENCY` |
+| `description` at most 2,000 characters | `DESCRIPTION_TOO_LONG` |
+
+The router adds `AMOUNT_ABOVE_LIMIT` and `LATE_REPORT` for review, and the policy check adds its own codes.
+
 ## 8.2 Error handling
 
 | Error | Handling | Result |
 |-------|----------|--------|
-| Business validation fails | No retry | `claims.rejected` with reason code; REST caller gets `400` with all errors |
+| Business validation fails | No retry | `claims.rejected` with all reason codes; REST caller gets `400` with the same codes |
 | Policy unknown (SOAP fault `PolicyNotFound`) | No retry | `claims.rejected`, reason `UNKNOWN_POLICY` |
 | PolicyCore timeout / 5xx | Retry 2× with backoff, circuit breaker | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING` |
 | Kafka unavailable | Retry with backoff | Then Dead Letter Channel: claim stored in the `dead_letter` table for replay; REST caller gets `503` |

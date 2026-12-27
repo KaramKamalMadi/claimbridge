@@ -27,7 +27,8 @@ public class PartnerClaimMapper {
                 clock.instant(),
                 LossType.fromCode(request.category()),
                 toMoney(request.amount()),
-                request.description());
+                request.description(),
+                null);
     }
 
     private static Money toMoney(PartnerClaimRequest.Amount amount) {
