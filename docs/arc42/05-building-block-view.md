@@ -18,7 +18,7 @@
 |-----------|----------------|-------------------------------|
 | REST intake route | Accepts `POST /claims`, translates partner JSON to `Claim`, answers with the claim ID. | REST DSL, `direct:` route |
 | Batch intake route | Polls the inbox, reads CSV, splits into rows, translates each row to `Claim`. | `file:`, CSV data format, Splitter |
-| Validation | Mandatory fields, amount > 0, loss date not in the future. | Spring bean called from the route |
+| Validation | Checks the business rules from [8.1](08-crosscutting-concepts.md#validation-rules-and-reason-codes) and reports every failed rule as a reason code. | Spring bean called from the route |
 | Duplicate check | Lets a claim through only once per source and external reference; reports duplicate batch rows to the batch summary. | Idempotent Consumer, JDBC repository |
 | Policy enrichment | Calls PolicyCore `GetPolicy`, merges the result into the claim. | Content Enricher, CXF, Resilience4j |
 | Claim router | Applies the routing rules from [1.1](01-introduction-and-goals.md). | Content-Based Router (`choice()`) |
@@ -54,25 +54,30 @@ com.claimbridge
 └── support      correlation ID, error handling, configuration
 ```
 
-### REST intake routes
+### Camel routes (current state)
 
-| Route | From | Does | To |
-|-------|------|------|----|
-| `partner-api` | `POST /claims` (REST DSL, JSON binding) | Calls `partner-intake` and waits for the pipeline; answers `400` with reasons if rejected, else `202` with the receipt | HTTP response |
-| `partner-intake` | `direct:partner-intake` | Maps the partner JSON to `Claim` (Message Translator), sets the correlation ID | `validation` |
+The table above is the target design. This is what is built today, in the order a claim passes through
+the routes. The intake routes are the first stage of the same pipeline:
 
-Keeping HTTP and translation apart lets every later step attach to `partner-intake` and be tested with
-`AdviceWith` without HTTP ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)).
+```
+          ┌─ partner-api ─► partner-intake ─┐
+intake    │                                 ├─► validation ─► routing ─► claim-publisher
+          └─ batch-intake (one per row) ────┘        │                        ▲
+                                                     └──── rejected ──────────┘
+```
 
-### Pipeline routes (current state)
+| Stage | Route | From | Does | To |
+|-------|-------|------|------|----|
+| Intake (REST) | `partner-api` | `POST /claims` (REST DSL, JSON binding) | HTTP only: calls `partner-intake` and waits for the pipeline; answers `400` with the reasons if rejected, else `202` with the receipt | HTTP response |
+| Intake (REST) | `partner-intake` | `direct:partner-intake` | Maps the partner JSON to `Claim` (Message Translator), sets the correlation ID | `validation` |
+| Intake (file) | `batch-intake` | inbox folder (`*.csv`, UTF-8) | Reads the file, checks the header, splits it into rows (Splitter), maps each row with `BrokerCsvMapper`, sets the correlation ID | `validation` per row; file to `.done`, or `.error` if it cannot be read |
+| Processing | `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `routing` |
+| Processing | `routing` | `direct:routing` | `ClaimRouter`: amount above limit or late report → review, else accepted | `claim-publisher` |
+| Output | `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
 
-| Route | From | Does | To |
-|-------|------|------|----|
-| `batch-intake` | inbox folder (`*.csv`, UTF-8) | Reads the file, checks the header, splits it into rows (Splitter), maps each row with `BrokerCsvMapper`, sets the correlation ID | `validation` per row; file to `.done`, or `.error` if it cannot be read |
-| `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `routing` |
-| `routing` | `direct:routing` | `ClaimRouter`: amount above limit or late report → review, else accepted | `claim-publisher` |
-| `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
-
-The pipeline is built end to end first and grows inward: the duplicate check and the policy enrichment
-are inserted between `validation` and `routing`, the policy rules are added to the router, and the
-publisher sends to Kafka instead of logging.
+- **Why the REST intake has two routes:** `partner-api` knows HTTP, `partner-intake` only the translation.
+  The rest of the pipeline attaches to `partner-intake` and can be tested with `AdviceWith` without HTTP
+  ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)).
+- **How the pipeline grows:** it is built end to end first and grows inward. The duplicate check and the
+  policy enrichment are inserted between `validation` and `routing`, the policy rules are added to the
+  router, and the publisher sends to Kafka instead of logging.
