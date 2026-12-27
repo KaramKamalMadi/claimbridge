@@ -42,7 +42,7 @@ from("direct:batch-outcome")
     .bean(BatchSummaryWriter.class);
 ```
 
-Packages (by feature, not by layer); `claim`, `intake.rest` and `support` exist, the others follow:
+Packages (by feature, not by layer); `claim`, `intake.rest`, `outcome` and `support` exist, the others follow:
 
 ```
 com.claimbridge
@@ -58,8 +58,20 @@ com.claimbridge
 
 | Route | From | Does | To |
 |-------|------|------|----|
-| `partner-api` | `POST /claims` (REST DSL, JSON binding) | Calls `partner-intake`, then answers `202` with the receipt (claim ID, correlation ID) | HTTP response |
-| `partner-intake` | `direct:partner-intake` | Maps the partner JSON to `Claim` (Message Translator), sets the correlation ID | next step of the pipeline (validation) |
+| `partner-api` | `POST /claims` (REST DSL, JSON binding) | Calls `partner-intake` and waits for the pipeline; answers `400` with reasons if rejected, else `202` with the receipt | HTTP response |
+| `partner-intake` | `direct:partner-intake` | Maps the partner JSON to `Claim` (Message Translator), sets the correlation ID | `validation` |
 
 Keeping HTTP and translation apart lets every later step attach to `partner-intake` and be tested with
 `AdviceWith` without HTTP ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)).
+
+### Pipeline routes (current state)
+
+| Route | From | Does | To |
+|-------|------|------|----|
+| `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `routing` |
+| `routing` | `direct:routing` | `ClaimRouter`: amount above limit or late report → review, else accepted | `claim-publisher` |
+| `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
+
+The pipeline is built end to end first and grows inward: the duplicate check and the policy enrichment
+are inserted between `validation` and `routing`, the policy rules are added to the router, and the
+publisher sends to Kafka instead of logging.

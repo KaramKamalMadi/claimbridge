@@ -35,7 +35,7 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                     .param().name(CorrelationId.HEADER).type(RestParamType.header)
                         .required(false).description("Caller's correlation ID; generated if missing").endParam()
                     .responseMessage().code(202).message("Claim received").endResponseMessage()
-                    .responseMessage().code(400).message("Body missing, not valid JSON, or a field has the wrong type").endResponseMessage()
+                    .responseMessage().code(400).message("Body missing, not valid JSON, a field has the wrong type, or the claim is invalid").endResponseMessage()
                     .to("direct:partner-api");
 
         from("direct:partner-api").routeId("partner-api")
@@ -46,19 +46,25 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                         .setBody(constant(Map.of("error", "Request body is missing")))
                     .otherwise()
                         .to("direct:partner-intake")
-                        .process(PartnerIntakeRoutes::toReceipt)
+                        .process(PartnerIntakeRoutes::toResponse)
                 .end();
 
         from("direct:partner-intake").routeId("partner-intake")
                 .bean(PartnerClaimMapper.class, "toClaim")
                 .process(CorrelationId::apply)
-                .log("Received claim ${body.claimId} from partner, reference ${body.externalReference}");
+                .log("Received claim ${body.claimId} from partner, reference ${body.externalReference}")
+                .to("direct:validation");
     }
 
-    private static void toReceipt(Exchange exchange) {
+    private static void toResponse(Exchange exchange) {
         Message message = exchange.getMessage();
         Claim claim = message.getBody(Claim.class);
-        message.setBody(new ClaimReceipt(claim.claimId(), message.getHeader(CorrelationId.HEADER, String.class)));
-        message.setHeader(Exchange.HTTP_RESPONSE_CODE, 202);
+        if (claim.isRejected()) {
+            message.setBody(new ClaimRejection("Claim is invalid", claim.claimId(), claim.outcome().reasons()));
+            message.setHeader(Exchange.HTTP_RESPONSE_CODE, 400);
+        } else {
+            message.setBody(new ClaimReceipt(claim.claimId(), message.getHeader(CorrelationId.HEADER, String.class)));
+            message.setHeader(Exchange.HTTP_RESPONSE_CODE, 202);
+        }
     }
 }

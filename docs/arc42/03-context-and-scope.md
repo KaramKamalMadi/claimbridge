@@ -48,4 +48,13 @@ X-Correlation-Id: demo-1
 {"claimId": "ca90a7cb-1b10-4ec6-b359-0ede589aafef", "correlationId": "demo-1"}
 ```
 
-A missing body, malformed JSON or a field of the wrong type is answered with `400`; unknown fields are ignored. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).
+A missing body, malformed JSON or a field of the wrong type is answered with `400`; unknown fields are ignored.
+A claim that breaks a business rule is answered with `400` and all reason codes (and still published as rejected):
+
+```http
+HTTP/1.1 400 Bad Request
+
+{"error": "Claim is invalid", "claimId": "5b0e…", "reasons": ["INVALID_POLICY_NUMBER", "MISSING_LOSS_TYPE"]}
+```
+
+Claims that go to review get `202` like accepted ones; the decision arrives as an event. The field mapping is in [8.1](08-crosscutting-concepts.md#channel-mappings-message-translator).

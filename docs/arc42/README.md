@@ -13,7 +13,7 @@ and are generated from one model in [`../c4/workspace.dsl`](../c4/workspace.dsl)
 | 6 | [Runtime view](06-runtime-view.md) | main scenarios drafted |
 | 7 | [Deployment view](07-deployment-view.md) | local infrastructure running (M1) |
 | 8 | [Crosscutting concepts](08-crosscutting-concepts.md) | drafted |
-| 9 | [Architecture decisions](09-architecture-decisions.md) | ADR 0001–0007 |
+| 9 | [Architecture decisions](09-architecture-decisions.md) | ADR 0001–0008 |
 | 10 | [Quality requirements](10-quality-requirements.md) | drafted |
 | 11 | [Risks and technical debt](11-risks-and-technical-debt.md) | first list |
 | 12 | [Glossary](12-glossary.md) | drafted |

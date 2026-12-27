@@ -12,3 +12,4 @@ New ADR: copy [`template.md`](template.md), take the next number, status `propos
 | [0005](0005-technology-stack-and-versions.md) | Technology stack and versions | accepted |
 | [0006](0006-flyway-for-schema-migrations.md) | Flyway for schema migrations | accepted |
 | [0007](0007-rest-intake-with-camel-rest-dsl.md) | REST intake with the Camel REST DSL on platform-http | accepted |
+| [0008](0008-business-validation-with-reason-codes.md) | Business validation in plain Java with reason codes | accepted |

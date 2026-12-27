@@ -4,6 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
+import com.claimbridge.claim.Outcome;
+import com.claimbridge.claim.Reason;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.apache.camel.CamelContext;
 import org.apache.camel.EndpointInject;
@@ -29,16 +34,16 @@ import org.springframework.web.client.RestClient;
 class PartnerIntakeRouteTest {
 
     private static final String VALID_CLAIM = """
-            {"claimNumber":"P-2026-0001","policyNo":"POL-12345678","dateOfLoss":"2026-12-01",
+            {"claimNumber":"P-2026-0001","policyNo":"POL-12345678","dateOfLoss":"%s",
              "category":"water","amount":{"value":1250.00,"currency":"EUR"},
              "description":"Burst pipe in the kitchen"}
-            """;
+            """.formatted(LocalDate.now(ZoneId.of("Europe/Berlin")).minusDays(5));
 
     @Autowired
     CamelContext camelContext;
 
-    @EndpointInject("mock:next")
-    MockEndpoint next;
+    @EndpointInject("mock:published")
+    MockEndpoint published;
 
     @LocalServerPort
     int port;
@@ -55,11 +60,11 @@ class PartnerIntakeRouteTest {
     @BeforeEach
     void setUp() throws Exception {
         if (!advised) {
-            AdviceWith.adviceWith(camelContext, "partner-intake", route -> route.weaveAddLast().to("mock:next"));
+            AdviceWith.adviceWith(camelContext, "claim-publisher", route -> route.weaveAddLast().to("mock:published"));
             advised = true;
         }
         camelContext.start();
-        next.reset();
+        published.reset();
         client = RestClient.builder()
                 .baseUrl("http://localhost:" + port)
                 .defaultStatusHandler(status -> true, (request, response) -> { })
@@ -68,17 +73,44 @@ class PartnerIntakeRouteTest {
 
     @Test
     void acceptsClaimWith202AndReceipt() throws Exception {
-        next.expectedMessageCount(1);
+        published.expectedMessageCount(1);
 
         ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, null, ClaimReceipt.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         UUID claimId = response.getBody().claimId();
-        next.assertIsSatisfied();
-        Claim claim = next.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class);
+        published.assertIsSatisfied();
+        Claim claim = published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class);
         assertThat(claim.claimId()).isEqualTo(claimId);
         assertThat(claim.source()).isEqualTo(ClaimSource.PARTNER_API);
         assertThat(claim.externalReference()).isEqualTo("P-2026-0001");
+        assertThat(claim.outcome()).isEqualTo(Outcome.accepted());
+    }
+
+    @Test
+    void rejectsInvalidClaimWith400AndReasons() throws Exception {
+        published.expectedMessageCount(1);
+        String invalid = VALID_CLAIM.replace("POL-12345678", "123").replace("\"water\"", "\"flood\"");
+
+        ResponseEntity<String> response = post(invalid, null, String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).contains("INVALID_POLICY_NUMBER", "MISSING_LOSS_TYPE", "claimId");
+        published.assertIsSatisfied();
+        Claim claim = published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class);
+        assertThat(claim.outcome()).isEqualTo(Outcome.rejected(List.of(Reason.INVALID_POLICY_NUMBER, Reason.MISSING_LOSS_TYPE)));
+    }
+
+    @Test
+    void claimForReviewStillGets202() throws Exception {
+        published.expectedMessageCount(1);
+
+        ResponseEntity<String> response = post(VALID_CLAIM.replace("1250.00", "5000.00"), null, String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class).outcome())
+                .isEqualTo(Outcome.review(List.of(Reason.AMOUNT_ABOVE_LIMIT)));
     }
 
     @Test
@@ -102,12 +134,12 @@ class PartnerIntakeRouteTest {
 
     @Test
     void rejectsMalformedJsonWith400() throws Exception {
-        next.expectedMessageCount(0);
+        published.expectedMessageCount(0);
 
         ResponseEntity<String> response = post("{\"claimNumber\": ", null, String.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(400);
-        next.assertIsSatisfied();
+        published.assertIsSatisfied();
     }
 
     @Test
@@ -120,11 +152,11 @@ class PartnerIntakeRouteTest {
 
     @Test
     void rejectsEmptyBodyWith400() throws Exception {
-        next.expectedMessageCount(0);
+        published.expectedMessageCount(0);
 
         assertThat(post("", null, String.class).getStatusCode().value()).isEqualTo(400);
         assertThat(post("null", null, String.class).getStatusCode().value()).isEqualTo(400);
-        next.assertIsSatisfied();
+        published.assertIsSatisfied();
     }
 
     @Test
@@ -136,21 +168,21 @@ class PartnerIntakeRouteTest {
 
     @Test
     void rejectsNonIsoDateWith400() {
-        String germanDate = VALID_CLAIM.replace("2026-12-01", "01.12.2026");
+        String germanDate = VALID_CLAIM.replaceAll("\\d{4}-\\d{2}-\\d{2}", "01.12.2026");
 
         assertThat(post(germanDate, null, String.class).getStatusCode().value()).isEqualTo(400);
     }
 
     @Test
     void doesNotPassOtherRequestHeadersOn() throws Exception {
-        next.expectedMessageCount(1);
+        published.expectedMessageCount(1);
 
         ResponseEntity<String> response = client.post().uri("/claims").contentType(MediaType.APPLICATION_JSON)
                 .header("X-Secret-Token", "s3cr3t").body(VALID_CLAIM).retrieve().toEntity(String.class);
 
-        next.assertIsSatisfied();
+        published.assertIsSatisfied();
         assertThat(response.getHeaders().containsHeader("X-Secret-Token")).isFalse();
-        assertThat(next.getReceivedExchanges().getFirst().getMessage().getHeaders()).doesNotContainKey("X-Secret-Token");
+        assertThat(published.getReceivedExchanges().getFirst().getMessage().getHeaders()).doesNotContainKey("X-Secret-Token");
     }
 
     @Test
