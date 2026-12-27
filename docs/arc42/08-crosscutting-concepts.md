@@ -84,6 +84,15 @@ Rule: business errors are answered, technical errors are retried, nothing is dro
 All environment-specific values (URLs, topics, thresholds such as the 2,000 EUR review limit) are
 `@ConfigurationProperties` with defaults in `application.yml` and overrides by environment variables.
 
+```yaml
+claimbridge:
+  routing:
+    review-amount-limit: 2000      # EUR; above this a claim goes to review
+    max-reporting-delay: 30d       # reported later than this after the loss → review
+```
+
+Override example: `CLAIMBRIDGE_ROUTING_REVIEW_AMOUNT_LIMIT=5000`.
+
 ## 8.5 Testing
 
 | Level | Tool | What |
