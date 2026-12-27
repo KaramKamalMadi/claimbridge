@@ -8,7 +8,9 @@ import com.claimbridge.claim.ClaimSource;
 import com.claimbridge.claim.Decision;
 import com.claimbridge.claim.Outcome;
 import com.claimbridge.claim.Reason;
+import com.claimbridge.intake.rest.PartnerClaimRequest;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +24,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.camel.CamelContext;
 import org.apache.camel.EndpointInject;
+import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.AdviceWith;
 import org.apache.camel.component.mock.MockEndpoint;
 import org.apache.camel.test.spring.junit6.CamelSpringBootTest;
@@ -60,6 +63,9 @@ class BatchIntakeRouteTest {
 
     @EndpointInject("mock:published")
     MockEndpoint published;
+
+    @Autowired
+    ProducerTemplate producer;
 
     @AfterAll
     static void forgetAdvice() {
@@ -140,6 +146,33 @@ class BatchIntakeRouteTest {
 
         published.assertIsSatisfied();
         awaitFile(INBOX.resolve(".done/UPPER.CSV"));
+    }
+
+    @Test
+    void resentFilePublishesNothingAgain() throws Exception {
+        published.expectedMessageCount(2);
+        String[] rows = {HEADER,
+                "B-10;POL-12345678;" + RECENT + ";Glas;99,00;Fenster",
+                "B-11;POL-12345678;" + RECENT + ";Feuer;300,00;Herd"};
+
+        drop("first-delivery.csv", rows);
+        awaitFile(INBOX.resolve(".done/first-delivery.csv"));
+        drop("second-delivery.csv", rows);
+        awaitFile(INBOX.resolve(".done/second-delivery.csv"));
+
+        published.assertIsSatisfied();
+    }
+
+    @Test
+    void sameReferenceFromAnotherChannelIsNoDuplicate() throws Exception {
+        published.expectedMessageCount(2);
+
+        producer.requestBody("direct:partner-intake", new PartnerClaimRequest("B-12", "POL-12345678",
+                LocalDate.now(ZoneId.of("Europe/Berlin")).minusDays(3), "glass",
+                new PartnerClaimRequest.Amount(new BigDecimal("99.00"), "EUR"), "Fenster"));
+        drop("same-reference.csv", HEADER, "B-12;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        published.assertIsSatisfied();
     }
 
     @Test

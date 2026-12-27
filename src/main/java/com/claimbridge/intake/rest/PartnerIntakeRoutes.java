@@ -3,8 +3,10 @@ package com.claimbridge.intake.rest;
 import static org.apache.camel.builder.PredicateBuilder.not;
 
 import com.claimbridge.claim.Claim;
+import com.claimbridge.duplicate.DuplicateCheckRoutes;
 import com.claimbridge.support.CorrelationId;
 import java.util.Map;
+import java.util.UUID;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
 import org.apache.camel.builder.RouteBuilder;
@@ -35,6 +37,7 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                     .param().name(CorrelationId.HEADER).type(RestParamType.header)
                         .required(false).description("Caller's correlation ID; generated if missing").endParam()
                     .responseMessage().code(202).message("Claim received").endResponseMessage()
+                    .responseMessage().code(200).message("Claim was already received; receipt of the first delivery").endResponseMessage()
                     .responseMessage().code(400).message("Body missing, not valid JSON, a field has the wrong type, or the claim is invalid").endResponseMessage()
                     .to("direct:partner-api");
 
@@ -59,7 +62,11 @@ public class PartnerIntakeRoutes extends RouteBuilder {
     private static void toResponse(Exchange exchange) {
         Message message = exchange.getMessage();
         Claim claim = message.getBody(Claim.class);
-        if (claim.isRejected()) {
+        UUID firstClaimId = exchange.getProperty(DuplicateCheckRoutes.DUPLICATE_OF, UUID.class);
+        if (firstClaimId != null) {
+            message.setBody(new ClaimReceipt(firstClaimId, message.getHeader(CorrelationId.HEADER, String.class)));
+            message.setHeader(Exchange.HTTP_RESPONSE_CODE, 200);
+        } else if (claim.isRejected()) {
             message.setBody(new ClaimRejection("Claim is invalid", claim.claimId(), claim.outcome().reasons()));
             message.setHeader(Exchange.HTTP_RESPONSE_CODE, 400);
         } else {

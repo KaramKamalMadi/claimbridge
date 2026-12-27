@@ -14,7 +14,7 @@ public class ClaimPipelineRoutes extends RouteBuilder {
                     .when(simple("${body.rejected}"))
                         .to("direct:publish")
                     .otherwise()
-                        .to("direct:routing")
+                        .to("direct:duplicate-check")
                 .end();
 
         from("direct:routing").routeId("routing")

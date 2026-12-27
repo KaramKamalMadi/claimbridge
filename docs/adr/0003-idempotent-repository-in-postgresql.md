@@ -1,6 +1,6 @@
 # 0003. Duplicate-check keys in PostgreSQL
 
-- Status: accepted
+- Status: superseded by [ADR 0009](0009-own-idempotent-repository-with-first-claim-id.md)
 - Date: 2026-12-25
 
 ## Context

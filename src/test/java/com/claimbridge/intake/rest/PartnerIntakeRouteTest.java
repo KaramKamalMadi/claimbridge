@@ -36,11 +36,11 @@ import org.springframework.web.client.RestClient;
 @Import(TestcontainersConfiguration.class)
 class PartnerIntakeRouteTest {
 
-    private static final String VALID_CLAIM = """
-            {"claimNumber":"P-2026-0001","policyNo":"POL-12345678","dateOfLoss":"%s",
+    private static final String CLAIM_TEMPLATE = """
+            {"claimNumber":"%s","policyNo":"POL-12345678","dateOfLoss":"%s",
              "category":"water","amount":{"value":1250.00,"currency":"EUR"},
              "description":"Burst pipe in the kitchen"}
-            """.formatted(LocalDate.now(ZoneId.of("Europe/Berlin")).minusDays(5));
+            """;
 
     @Autowired
     CamelContext camelContext;
@@ -78,7 +78,9 @@ class PartnerIntakeRouteTest {
     void acceptsClaimWith202AndReceipt() throws Exception {
         published.expectedMessageCount(1);
 
-        ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, null, ClaimReceipt.class);
+        String reference = newReference();
+
+        ResponseEntity<ClaimReceipt> response = post(validClaim(reference), null, ClaimReceipt.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         UUID claimId = response.getBody().claimId();
@@ -86,14 +88,14 @@ class PartnerIntakeRouteTest {
         Claim claim = published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class);
         assertThat(claim.claimId()).isEqualTo(claimId);
         assertThat(claim.source()).isEqualTo(ClaimSource.PARTNER_API);
-        assertThat(claim.externalReference()).isEqualTo("P-2026-0001");
+        assertThat(claim.externalReference()).isEqualTo(reference);
         assertThat(claim.outcome()).isEqualTo(Outcome.accepted());
     }
 
     @Test
     void rejectsInvalidClaimWith400AndReasons() throws Exception {
         published.expectedMessageCount(1);
-        String invalid = VALID_CLAIM.replace("POL-12345678", "123").replace("\"water\"", "\"flood\"");
+        String invalid = validClaim().replace("POL-12345678", "123").replace("\"water\"", "\"flood\"");
 
         ResponseEntity<String> response = post(invalid, null, String.class);
 
@@ -108,7 +110,7 @@ class PartnerIntakeRouteTest {
     void claimForReviewStillGets202() throws Exception {
         published.expectedMessageCount(1);
 
-        ResponseEntity<String> response = post(VALID_CLAIM.replace("1250.00", "5000.00"), null, String.class);
+        ResponseEntity<String> response = post(validClaim().replace("1250.00", "5000.00"), null, String.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         published.assertIsSatisfied();
@@ -117,8 +119,49 @@ class PartnerIntakeRouteTest {
     }
 
     @Test
+    void sameClaimTwiceGets200WithTheFirstClaimIdAndIsPublishedOnce() throws Exception {
+        published.expectedMessageCount(1);
+        String claim = validClaim();
+
+        ResponseEntity<ClaimReceipt> first = post(claim, null, ClaimReceipt.class);
+        ResponseEntity<ClaimReceipt> second = post(claim, null, ClaimReceipt.class);
+
+        assertThat(first.getStatusCode().value()).isEqualTo(202);
+        assertThat(second.getStatusCode().value()).isEqualTo(200);
+        assertThat(second.getBody().claimId()).isEqualTo(first.getBody().claimId());
+        published.assertIsSatisfied();
+    }
+
+    @Test
+    void rejectedClaimCanBeSentAgainOnceFixed() throws Exception {
+        published.expectedMessageCount(2);
+        String reference = newReference();
+
+        ResponseEntity<String> rejected = post(validClaim(reference).replace("POL-12345678", "123"), null, String.class);
+        ResponseEntity<String> fixed = post(validClaim(reference), null, String.class);
+
+        assertThat(rejected.getStatusCode().value()).isEqualTo(400);
+        assertThat(fixed.getStatusCode().value()).isEqualTo(202);
+        published.assertIsSatisfied();
+    }
+
+    @Test
+    void failedProcessingDoesNotBlockARetry() throws Exception {
+        published.whenExchangeReceived(1, exchange -> {
+            throw new IllegalStateException("event backbone down");
+        });
+        String claim = validClaim();
+
+        ResponseEntity<String> failed = post(claim, null, String.class);
+        ResponseEntity<String> retried = post(claim, null, String.class);
+
+        assertThat(failed.getStatusCode().value()).isEqualTo(500);
+        assertThat(retried.getStatusCode().value()).isEqualTo(202);
+    }
+
+    @Test
     void usesCallerCorrelationId() {
-        ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, "abc-123", ClaimReceipt.class);
+        ResponseEntity<ClaimReceipt> response = post(validClaim(), "abc-123", ClaimReceipt.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         assertThat(response.getHeaders().getFirst("X-Correlation-Id")).isEqualTo("abc-123");
@@ -127,7 +170,7 @@ class PartnerIntakeRouteTest {
 
     @Test
     void generatesCorrelationIdFromClaimId() {
-        ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, null, ClaimReceipt.class);
+        ResponseEntity<ClaimReceipt> response = post(validClaim(), null, ClaimReceipt.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         String claimId = response.getBody().claimId().toString();
@@ -147,7 +190,7 @@ class PartnerIntakeRouteTest {
 
     @Test
     void blankCorrelationIdFallsBackToClaimId() {
-        ResponseEntity<ClaimReceipt> response = post(VALID_CLAIM, " ", ClaimReceipt.class);
+        ResponseEntity<ClaimReceipt> response = post(validClaim(), " ", ClaimReceipt.class);
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         assertThat(response.getBody().correlationId()).isEqualTo(response.getBody().claimId().toString());
@@ -164,14 +207,14 @@ class PartnerIntakeRouteTest {
 
     @Test
     void ignoresUnknownFields() {
-        String withExtraField = VALID_CLAIM.replace("{\"claimNumber\"", "{\"channel\":\"web\",\"claimNumber\"");
+        String withExtraField = validClaim().replace("{\"claimNumber\"", "{\"channel\":\"web\",\"claimNumber\"");
 
         assertThat(post(withExtraField, null, String.class).getStatusCode().value()).isEqualTo(202);
     }
 
     @Test
     void rejectsNonIsoDateWith400() {
-        String germanDate = VALID_CLAIM.replaceAll("\\d{4}-\\d{2}-\\d{2}", "01.12.2026");
+        String germanDate = validClaim().replaceAll("\\d{4}-\\d{2}-\\d{2}", "01.12.2026");
 
         assertThat(post(germanDate, null, String.class).getStatusCode().value()).isEqualTo(400);
     }
@@ -181,7 +224,7 @@ class PartnerIntakeRouteTest {
         published.expectedMessageCount(1);
 
         ResponseEntity<String> response = client.post().uri("/claims").contentType(MediaType.APPLICATION_JSON)
-                .header("X-Secret-Token", "s3cr3t").body(VALID_CLAIM).retrieve().toEntity(String.class);
+                .header("X-Secret-Token", "s3cr3t").body(validClaim()).retrieve().toEntity(String.class);
 
         published.assertIsSatisfied();
         assertThat(response.getHeaders().containsHeader("X-Secret-Token")).isFalse();
@@ -193,6 +236,18 @@ class PartnerIntakeRouteTest {
         String document = client.get().uri("/api-doc").retrieve().body(String.class);
 
         assertThat(document).contains("/claims").contains("openapi");
+    }
+
+    private static String newReference() {
+        return "P-" + UUID.randomUUID();
+    }
+
+    private static String validClaim() {
+        return validClaim(newReference());
+    }
+
+    private static String validClaim(String reference) {
+        return CLAIM_TEMPLATE.formatted(reference, LocalDate.now(ZoneId.of("Europe/Berlin")).minusDays(5));
     }
 
     private <T> ResponseEntity<T> post(String body, String correlationId, Class<T> type) {
