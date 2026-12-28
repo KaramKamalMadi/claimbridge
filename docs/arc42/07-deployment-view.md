@@ -10,7 +10,7 @@
 | postgres | `postgres:17` | 5433 | Database (db, user and password `claimbridge`) | M1 |
 | kafka | `apache/kafka:4.4.0` (KRaft, single node) | 9092 | Event backbone | M1 |
 | kafka-ui | `kafbat/kafka-ui:v1.5.1` | 8081 | Look at topics and events | M1 |
-| policycore-mock | `wiremock/wiremock` | – | Simulates PolicyCore, including slow responses and faults | M5 |
+| policycore-mock | `wiremock/wiremock:3.13.3` | 8089 | Simulates PolicyCore with the mappings in [`wiremock/policycore`](../../wiremock/policycore/README.md) (also used by the tests) | M5 |
 
 The service needs the database at startup (Flyway migrates the schema), so start the infrastructure first.
 `docker compose up -d --wait` starts the infrastructure in [`compose.yaml`](../../compose.yaml) and waits for the

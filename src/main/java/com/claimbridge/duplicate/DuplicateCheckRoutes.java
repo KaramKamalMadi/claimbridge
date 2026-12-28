@@ -41,7 +41,10 @@ public class DuplicateCheckRoutes extends RouteBuilder {
                                     + "${exchangeProperty." + DUPLICATE_OF + "}; not processed again")
                         .otherwise()
                             .process(DuplicateCheckRoutes::useOwnedClaimId)
-                            .to("direct:routing")
+                            .to("direct:policy-enrichment")
+                            .filter(simple("${body.rejected}"))
+                                .process(this::releaseKey)
+                            .end()
                     .end()
                 .end();
 
@@ -56,6 +59,10 @@ public class DuplicateCheckRoutes extends RouteBuilder {
                 .filter(ReceivedClaim::confirmed)
                 .orElseThrow(() -> new ClaimInProgressException(key));
         exchange.setProperty(DUPLICATE_OF, first.claimId());
+    }
+
+    private void releaseKey(Exchange exchange) {
+        receivedClaims.release(exchange, keyOf(exchange.getMessage().getBody(Claim.class)));
     }
 
     private static void useOwnedClaimId(Exchange exchange) {

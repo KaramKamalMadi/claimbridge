@@ -2,6 +2,7 @@ package com.claimbridge.intake.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
@@ -38,7 +39,7 @@ import org.springframework.web.client.RestClient;
 @UseAdviceWith
 @DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class})
 class PartnerIntakeRouteTest {
 
     private static final String CLAIM_TEMPLATE = """
@@ -101,6 +102,45 @@ class PartnerIntakeRouteTest {
         assertThat(claim.source()).isEqualTo(ClaimSource.PARTNER_API);
         assertThat(claim.externalReference()).isEqualTo(reference);
         assertThat(claim.outcome()).isEqualTo(Outcome.accepted());
+        assertThat(claim.policy().holderName()).isEqualTo("Erika Mustermann");
+        assertThat(claim.policy().policyNumber()).isEqualTo("POL-12345678");
+    }
+
+    @Test
+    void unknownPolicyIsRejectedWith400() throws Exception {
+        published.expectedMessageCount(1);
+
+        ResponseEntity<String> response = post(validClaim().replace("POL-12345678", "POL-00000000"), null, String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).contains("UNKNOWN_POLICY");
+        published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class).outcome())
+                .isEqualTo(Outcome.rejected(List.of(Reason.UNKNOWN_POLICY)));
+    }
+
+    @Test
+    void lossAfterTheCoverageEndedIsRejectedWith400() throws Exception {
+        published.expectedMessageCount(1);
+
+        ResponseEntity<String> response = post(validClaim().replace("POL-12345678", "POL-99999999"), null, String.class);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).contains("POLICY_NOT_ACTIVE");
+        published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges().getFirst().getMessage().getBody(Claim.class).outcome())
+                .isEqualTo(Outcome.rejected(List.of(Reason.POLICY_NOT_ACTIVE)));
+    }
+
+    @Test
+    void claimRejectedForItsPolicyCanBeResentCorrected() {
+        String reference = newReference();
+
+        ResponseEntity<String> rejected = post(validClaim(reference).replace("POL-12345678", "POL-00000000"), null, String.class);
+        ResponseEntity<String> corrected = post(validClaim(reference), null, String.class);
+
+        assertThat(rejected.getStatusCode().value()).isEqualTo(400);
+        assertThat(corrected.getStatusCode().value()).isEqualTo(202);
     }
 
     @Test

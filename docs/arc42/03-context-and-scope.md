@@ -23,7 +23,7 @@ authentication of partners (handled by an API gateway in front of claimbridge).
 |---------|-------------------|-------|
 | Partner → claimbridge | HTTPS, REST, JSON, OpenAPI 3 | `POST /claims`, optional `X-Correlation-Id` header; OpenAPI document at `/api-doc`; example below |
 | Broker → claimbridge | CSV (UTF-8, `;` separator, header row) in an inbox folder | Processed files move to `.done`, broken files to `.error` |
-| claimbridge → PolicyCore | SOAP 1.1 over HTTPS, WSDL-first | Operation `GetPolicy`; fault `PolicyNotFound` |
+| claimbridge → PolicyCore | SOAP 1.1 over HTTPS, WSDL-first ([`policycore.wsdl`](../../src/main/resources/wsdl/policycore.wsdl)) | Operation `GetPolicy(policyNumber)` returns holder, product, status and coverage period; fault `PolicyNotFound`. Simulated by WireMock ([`wiremock/policycore`](../../wiremock/policycore/README.md)) |
 | claimbridge → Kafka | Kafka protocol, JSON values, key = claim ID | At-least-once delivery, consumers must be idempotent |
 | Consumers → Kafka | Kafka protocol | Downstream systems poll their topics; claimbridge does not call them |
 | claimbridge → PostgreSQL | JDBC | Received claims (duplicate check), audit, summaries |

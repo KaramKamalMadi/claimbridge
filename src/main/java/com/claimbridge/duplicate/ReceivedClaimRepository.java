@@ -64,6 +64,17 @@ public class ReceivedClaimRepository extends ServiceSupport implements Idempoten
                 .update() == 1;
     }
 
+    public void release(Exchange exchange, String key) {
+        UUID owned = exchange.getProperty(OWNED_CLAIM_ID, UUID.class);
+        if (owned != null) {
+            jdbc.sql("delete from received_claim where delivery_key = :key and claim_id = :claimId")
+                    .param("key", key)
+                    .param("claimId", owned)
+                    .update();
+            exchange.removeProperty(OWNED_CLAIM_ID);
+        }
+    }
+
     @Override
     public boolean add(String key) {
         throw new UnsupportedOperationException("A claim key is stored together with its claim ID; use add(exchange, key)");

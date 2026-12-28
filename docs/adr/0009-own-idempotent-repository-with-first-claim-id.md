@@ -30,7 +30,9 @@ retention from ADR 0003, but back the EIP with our own repository `ReceivedClaim
 - An unconfirmed key older than the **lease** (2 minutes) belongs to a delivery that died, for example in
   a crash. The next delivery takes it over and continues with the **original claim ID**, so a repeated
   event carries the same ID and consumers can drop it.
-- Only valid claims reach the check; a rejected claim stores no key and can be sent again once fixed.
+- Only valid claims reach the check; a claim rejected by validation stores no key. A claim rejected
+  later (unknown policy, loss outside the coverage) **releases** its key, so the sender can send a corrected
+  version under the same reference. Only accepted and review claims keep their key.
 
 ## Alternatives considered
 

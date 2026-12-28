@@ -1,0 +1,19 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/policycore",
+    "bodyPatterns": [
+      {
+        "matchesXPath": "//*[local-name()='GetPolicy']/*[local-name()='policyNumber' and text()='POL-00000000']"
+      }
+    ]
+  },
+  "response": {
+    "status": 500,
+    "headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "body": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><soap:Fault><faultcode>soap:Server</faultcode><faultstring>Policy not found</faultstring><detail><p:PolicyNotFound xmlns:p=\"http://policycore.example.org/policy/v1\"><p:policyNumber>POL-00000000</p:policyNumber></p:PolicyNotFound></detail></soap:Fault></soap:Body></soap:Envelope>"
+  }
+}

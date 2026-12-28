@@ -93,6 +93,9 @@ sequenceDiagram
 The duplicate check finds the key `source:externalReference` in `received_claim` and stops the claim; the same reference from the other channel is a different key. For a batch row it reports `duplicate` to the batch summary (with the Aggregator; until then it is logged).
 The REST caller gets `200 OK` with the claim ID of the first delivery; no second event is published.
 
+A claim that was **rejected** after the duplicate check (unknown policy, loss outside the coverage) has
+released its key: the sender can send a corrected version under the same reference and gets `202`.
+
 Two special cases ([ADR 0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md)):
 
 - **The first delivery is still running** (its key is not confirmed yet): REST answers `409` with

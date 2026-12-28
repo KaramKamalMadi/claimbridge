@@ -6,8 +6,8 @@ claimbridge accepts claims from partner systems (REST), broker batch files (CSV)
 with policy data from a legacy policy administration system (SOAP). It validates, de-duplicates and
 routes every claim and publishes the result as an event to Kafka.
 
-> Status: in development. Both channels (REST and broker CSV) run through validation and routing;
-> duplicate check, PolicyCore enrichment and Kafka publishing follow.
+> Status: in development. Both channels (REST and broker CSV) run through validation, duplicate check,
+> PolicyCore enrichment (SOAP) and routing; resilience and Kafka publishing follow.
 
 ## Overview
 
@@ -25,7 +25,7 @@ Requires Docker and any JDK to start Gradle; the Gradle toolchain downloads JDK 
 The tests start their own PostgreSQL in a container (Testcontainers); `bootRun` uses the one from Docker Compose.
 
 ```bash
-docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI http://localhost:8081
+docker compose up -d --wait   # PostgreSQL :5433, Kafka :9092, Kafka UI :8081, PolicyCore mock :8089
 ./gradlew build      # compile and run all tests
 ./gradlew bootRun    # start the service on http://localhost:8080
 curl localhost:8080/actuator/health

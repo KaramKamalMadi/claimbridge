@@ -2,6 +2,7 @@ package com.claimbridge.intake.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
 import com.claimbridge.claim.ClaimSource;
@@ -45,7 +46,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @UseAdviceWith
 @DirtiesContext
 @SpringBootTest(properties = {"claimbridge.duplicate-check.lease=1s", "claimbridge.duplicate-check.retry-delay=300ms"})
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class})
 class BatchIntakeRouteTest {
 
     private static final String HEADER = "broker_ref;policy_no;loss_date;loss_type;amount_eur;description";
@@ -101,6 +102,7 @@ class BatchIntakeRouteTest {
         assertThat(claims.get("B-1").outcome()).isEqualTo(Outcome.accepted());
         assertThat(claims.get("B-2").outcome()).isEqualTo(Outcome.review(List.of(Reason.AMOUNT_ABOVE_LIMIT)));
         assertThat(claims.values()).allSatisfy(claim -> assertThat(claim.source()).isEqualTo(ClaimSource.BROKER_FILE));
+        assertThat(claims.get("B-2").policy().policyNumber()).isEqualTo("POL-87654321");
         awaitFile(INBOX.resolve(".done/good.csv"));
     }
 

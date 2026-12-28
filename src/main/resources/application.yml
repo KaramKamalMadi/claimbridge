@@ -27,6 +27,8 @@ claimbridge:
     retention: 90d
     lease: 2m
     retry-delay: 30s
+  policycore:
+    url: http://localhost:8089/policycore
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

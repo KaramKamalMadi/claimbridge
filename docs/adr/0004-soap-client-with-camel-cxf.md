@@ -29,3 +29,6 @@ build time, and call PolicyCore through the `camel-cxf-soap` component in POJO m
   A plain `JavaExec` task was chosen over a third-party Gradle plugin to avoid one more dependency on a plugin
   that has to keep up with Gradle releases.
 - Retries and the circuit breaker are configured in the route like everything else.
+- The call is wrapped in a Content Enricher (`enrich` with an aggregation strategy): the claim stays the
+  message, the policy is merged into it. The typed fault `PolicyNotFoundFault` becomes the business result
+  "rejected, `UNKNOWN_POLICY`"; every other failure stays an exception for the error handling.

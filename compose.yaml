@@ -51,5 +51,17 @@ services:
       kafka:
         condition: service_healthy
 
+  policycore-mock:
+    image: wiremock/wiremock:3.13.3
+    volumes:
+      - ./wiremock/policycore:/home/wiremock:ro
+    ports:
+      - "8089:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/__admin/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   postgres-data:
