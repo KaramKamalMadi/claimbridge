@@ -1,0 +1,25 @@
+package com.claimbridge.policy;
+
+import com.claimbridge.claim.Policy;
+import com.claimbridge.claim.PolicyStatus;
+import java.time.LocalDate;
+import javax.xml.datatype.XMLGregorianCalendar;
+import org.springframework.stereotype.Component;
+
+@Component
+public class PolicyCoreMapper {
+
+    public Policy toPolicy(com.claimbridge.policy.soap.Policy soap) {
+        return new Policy(
+                soap.getPolicyNumber(),
+                soap.getHolderName(),
+                soap.getProduct(),
+                PolicyStatus.valueOf(soap.getStatus().name()),
+                toLocalDate(soap.getCoverageStart()),
+                toLocalDate(soap.getCoverageEnd()));
+    }
+
+    private static LocalDate toLocalDate(XMLGregorianCalendar date) {
+        return date == null ? null : LocalDate.of(date.getYear(), date.getMonth(), date.getDay());
+    }
+}

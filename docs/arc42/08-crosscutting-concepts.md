@@ -13,7 +13,7 @@
 | `lossType` | enum `WATER`, `FIRE`, `STORM`, `THEFT`, `GLASS`, `OTHER` | |
 | `claimedAmount` | decimal + currency (EUR) | > 0 |
 | `description` | string, max 2,000 chars | |
-| `policy` | object, filled by enrichment | holder, status, coverage period, product |
+| `policy` | `policyNumber`, `holderName`, `product`, `status` (`ACTIVE`, `CANCELLED`), `coverageStart`, `coverageEnd` (empty = open) | Filled by the policy enrichment from PolicyCore |
 | `outcome` | `decision` (`ACCEPTED`, `REVIEW`, `REJECTED`) + list of reason codes | Empty until validation rejects or the router decides |
 
 ### Channel mappings (Message Translator)

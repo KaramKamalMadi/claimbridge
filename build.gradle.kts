@@ -17,6 +17,28 @@ repositories {
     mavenCentral()
 }
 
+val cxfVersion = "4.2.3"
+val cxfCodegen = configurations.create("cxfCodegen")
+val generatedSoapSources = layout.buildDirectory.dir("generated/sources/cxf")
+
+val wsdl2java = tasks.register<JavaExec>("wsdl2java") {
+    description = "Generates the PolicyCore SOAP client from its WSDL."
+    val wsdl = layout.projectDirectory.file("src/main/resources/wsdl/policycore.wsdl")
+    inputs.file(wsdl)
+    outputs.dir(generatedSoapSources)
+    classpath = cxfCodegen
+    mainClass = "org.apache.cxf.tools.wsdlto.WSDLToJava"
+    args("-d", generatedSoapSources.get().asFile.path,
+        "-p", "com.claimbridge.policy.soap",
+        "-wsdlLocation", "classpath:wsdl/policycore.wsdl",
+        "-suppress-generated-date",
+        wsdl.asFile.path)
+}
+
+sourceSets.main {
+    java.srcDir(wsdl2java)
+}
+
 dependencyManagement {
     imports {
         mavenBom("org.apache.camel.springboot:camel-spring-boot-bom:4.22.3")
@@ -36,6 +58,10 @@ dependencies {
     implementation("org.apache.camel.springboot:camel-openapi-java-starter")
     implementation("org.apache.camel.springboot:camel-file-starter")
     implementation("org.apache.camel.springboot:camel-csv-starter")
+    implementation("org.apache.camel.springboot:camel-cxf-soap-starter")
+
+    cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-frontend-jaxws:$cxfVersion")
+    cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-databinding-jaxb:$cxfVersion")
 
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
