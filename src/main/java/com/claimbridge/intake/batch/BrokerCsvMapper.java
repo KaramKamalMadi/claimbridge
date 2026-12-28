@@ -51,6 +51,7 @@ public class BrokerCsvMapper {
                 lossType(value(row, "loss_type")),
                 euro(value(row, "amount_eur")),
                 value(row, "description"),
+                null,
                 null);
     }
 

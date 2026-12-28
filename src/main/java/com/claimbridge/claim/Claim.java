@@ -14,16 +14,22 @@ public record Claim(
         LossType lossType,
         Money claimedAmount,
         String description,
+        Policy policy,
         Outcome outcome) {
 
     public Claim withOutcome(Outcome newOutcome) {
         return new Claim(claimId, source, externalReference, policyNumber, lossDate, reportedAt, lossType,
-                claimedAmount, description, newOutcome);
+                claimedAmount, description, policy, newOutcome);
     }
 
     public Claim withClaimId(UUID newClaimId) {
         return new Claim(newClaimId, source, externalReference, policyNumber, lossDate, reportedAt, lossType,
-                claimedAmount, description, outcome);
+                claimedAmount, description, policy, outcome);
+    }
+
+    public Claim withPolicy(Policy newPolicy) {
+        return new Claim(claimId, source, externalReference, policyNumber, lossDate, reportedAt, lossType,
+                claimedAmount, description, newPolicy, outcome);
     }
 
     public boolean isRejected() {

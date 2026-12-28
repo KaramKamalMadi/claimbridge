@@ -52,10 +52,28 @@ class ClaimRouterTest {
                 .isEqualTo(Outcome.review(List.of(Reason.AMOUNT_ABOVE_LIMIT, Reason.LATE_REPORT)));
     }
 
+    @Test
+    void lossOutsideTheCoveragePeriodIsRejected() {
+        Claim claim = claim("5000.00", 60).withPolicy(policyEndingOn(LocalDate.of(2020, 12, 31)));
+
+        assertThat(router.route(claim).outcome()).isEqualTo(Outcome.rejected(List.of(Reason.POLICY_NOT_ACTIVE)));
+    }
+
+    @Test
+    void lossInsideTheCoveragePeriodIsDecidedByTheOtherRules() {
+        Claim claim = claim("100.00", 5).withPolicy(policyEndingOn(null));
+
+        assertThat(router.route(claim).outcome()).isEqualTo(Outcome.accepted());
+    }
+
+    private static Policy policyEndingOn(LocalDate end) {
+        return new Policy("POL-12345678", "Erika Mustermann", "Hausrat", PolicyStatus.ACTIVE, LocalDate.of(2020, 1, 1), end);
+    }
+
     private static Claim claim(String amount, int daysBeforeReport) {
         LocalDate reportDay = LocalDate.ofInstant(REPORTED_AT, ZoneId.of("Europe/Berlin"));
         return new Claim(UUID.randomUUID(), ClaimSource.PARTNER_API, "P-1", "POL-12345678",
                 reportDay.minusDays(daysBeforeReport), REPORTED_AT, LossType.WATER,
-                new Money(new BigDecimal(amount), "EUR"), "Burst pipe", null);
+                new Money(new BigDecimal(amount), "EUR"), "Burst pipe", null, null);
     }
 }

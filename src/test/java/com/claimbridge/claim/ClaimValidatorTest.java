@@ -99,7 +99,7 @@ class ClaimValidatorTest {
         Fields f = new Fields();
         change.accept(f);
         return new Claim(UUID.randomUUID(), ClaimSource.PARTNER_API, f.externalReference, f.policyNumber, f.lossDate,
-                Instant.parse("2026-12-27T08:00:00Z"), f.lossType, f.amount, f.description, null);
+                Instant.parse("2026-12-27T08:00:00Z"), f.lossType, f.amount, f.description, null, null);
     }
 
     private static final class Fields {

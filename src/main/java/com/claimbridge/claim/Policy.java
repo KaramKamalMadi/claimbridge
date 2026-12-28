@@ -9,4 +9,8 @@ public record Policy(
         PolicyStatus status,
         LocalDate coverageStart,
         LocalDate coverageEnd) {
+
+    public boolean covers(LocalDate lossDate) {
+        return !lossDate.isBefore(coverageStart) && (coverageEnd == null || !lossDate.isAfter(coverageEnd));
+    }
 }

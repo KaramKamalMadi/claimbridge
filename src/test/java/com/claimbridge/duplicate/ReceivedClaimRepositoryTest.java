@@ -137,7 +137,7 @@ class ReceivedClaimRepositoryTest {
 
     private static Exchange exchangeFor(UUID claimId) {
         Exchange exchange = new DefaultExchange(new DefaultCamelContext());
-        exchange.getMessage().setBody(new Claim(claimId, ClaimSource.PARTNER_API, "P", null, null, null, null, null, null, null));
+        exchange.getMessage().setBody(new Claim(claimId, ClaimSource.PARTNER_API, "P", null, null, null, null, null, null, null, null));
         return exchange;
     }
 

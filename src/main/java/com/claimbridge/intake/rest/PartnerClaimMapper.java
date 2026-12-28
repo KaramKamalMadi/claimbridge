@@ -28,6 +28,7 @@ public class PartnerClaimMapper {
                 LossType.fromCode(request.category()),
                 toMoney(request.amount()),
                 request.description(),
+                null,
                 null);
     }
 

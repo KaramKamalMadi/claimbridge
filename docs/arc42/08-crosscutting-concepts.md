@@ -68,7 +68,14 @@ sender can act on.
 | currency is EUR | `UNSUPPORTED_CURRENCY` |
 | `description` at most 2,000 characters | `DESCRIPTION_TOO_LONG` |
 
-The router adds `AMOUNT_ABOVE_LIMIT` and `LATE_REPORT` for review, and the policy check adds its own codes.
+After validation, the policy check and the router add their own codes:
+
+| Rule | Reason code | Decision |
+|------|-------------|----------|
+| PolicyCore knows the policy number (no `PolicyNotFound` fault) | `UNKNOWN_POLICY` | rejected |
+| Loss date within the coverage period (start and end inclusive, open end allowed) | `POLICY_NOT_ACTIVE` | rejected; overrides the review rules, since review cannot create coverage |
+| Amount at most 2,000 EUR | `AMOUNT_ABOVE_LIMIT` | review |
+| Reported at most 30 days after the loss | `LATE_REPORT` | review |
 
 ## 8.2 Error handling
 
