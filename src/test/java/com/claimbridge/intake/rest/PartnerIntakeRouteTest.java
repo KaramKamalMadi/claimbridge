@@ -133,6 +133,18 @@ class PartnerIntakeRouteTest {
     }
 
     @Test
+    void policyCoreOutageIsATechnicalErrorNotAnUnknownPolicy() throws Exception {
+        published.expectedMessageCount(0);
+
+        ResponseEntity<String> unavailable = post(validClaim().replace("POL-12345678", "POL-00000503"), null, String.class);
+        ResponseEntity<String> internalFault = post(validClaim().replace("POL-12345678", "POL-00000500"), null, String.class);
+
+        assertThat(unavailable.getStatusCode().value()).isEqualTo(500);
+        assertThat(internalFault.getStatusCode().value()).isEqualTo(500);
+        published.assertIsSatisfied();
+    }
+
+    @Test
     void claimRejectedForItsPolicyCanBeResentCorrected() {
         String reference = newReference();
 

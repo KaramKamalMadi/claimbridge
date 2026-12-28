@@ -1,6 +1,7 @@
 package com.claimbridge.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.claimbridge.claim.Policy;
 import com.claimbridge.claim.PolicyStatus;
@@ -27,6 +28,23 @@ class PolicyCoreMapperTest {
 
         assertThat(policy.status()).isEqualTo(PolicyStatus.ACTIVE);
         assertThat(policy.coverageEnd()).isNull();
+    }
+
+    @Test
+    void unknownStatusIsRejectedAsUnexpectedData() {
+        assertThatThrownBy(() -> mapper.toPolicy(soapPolicy(null, null)))
+                .isInstanceOf(UnexpectedPolicyDataException.class)
+                .hasMessageContaining("status");
+    }
+
+    @Test
+    void missingCoverageStartIsRejectedAsUnexpectedData() {
+        var soap = soapPolicy(com.claimbridge.policy.soap.PolicyStatus.ACTIVE, null);
+        soap.setCoverageStart(null);
+
+        assertThatThrownBy(() -> mapper.toPolicy(soap))
+                .isInstanceOf(UnexpectedPolicyDataException.class)
+                .hasMessageContaining("coverageStart");
     }
 
     private static com.claimbridge.policy.soap.Policy soapPolicy(com.claimbridge.policy.soap.PolicyStatus status, String end) {

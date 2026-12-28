@@ -76,4 +76,5 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    systemProperty("cxf.codegen.version", cxfVersion)
 }

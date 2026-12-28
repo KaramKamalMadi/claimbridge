@@ -21,6 +21,13 @@ class PolicyTest {
     }
 
     @Test
+    void cancelledPolicyWithoutEndDateCoversNothing() {
+        Policy cancelled = new Policy("POL-12345678", "Erika Mustermann", "Hausrat", PolicyStatus.CANCELLED, START, null);
+
+        assertThat(cancelled.covers(START)).isFalse();
+    }
+
+    @Test
     void openEndedPolicyCoversEveryLaterLoss() {
         assertThat(policy(null).covers(LocalDate.of(2040, 6, 1))).isTrue();
     }

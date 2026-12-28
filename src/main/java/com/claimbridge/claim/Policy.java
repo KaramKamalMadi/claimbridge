@@ -11,6 +11,9 @@ public record Policy(
         LocalDate coverageEnd) {
 
     public boolean covers(LocalDate lossDate) {
+        if (status == PolicyStatus.CANCELLED && coverageEnd == null) {
+            return false;
+        }
         return !lossDate.isBefore(coverageStart) && (coverageEnd == null || !lossDate.isAfter(coverageEnd));
     }
 }

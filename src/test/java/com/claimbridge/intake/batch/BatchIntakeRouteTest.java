@@ -197,6 +197,19 @@ class BatchIntakeRouteTest {
     }
 
     @Test
+    void rowWithUnknownPolicyIsRejectedAndCanBeResentCorrected() throws Exception {
+        published.expectedMessageCount(2);
+
+        drop("unknown-policy.csv", HEADER, "B-14;POL-00000000;" + RECENT + ";Glas;99,00;Fenster");
+        awaitFile(INBOX.resolve(".done/unknown-policy.csv"));
+        drop("corrected.csv", HEADER, "B-14;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges()).extracting(e -> e.getMessage().getBody(Claim.class).outcome())
+                .containsExactly(Outcome.rejected(List.of(Reason.UNKNOWN_POLICY)), Outcome.accepted());
+    }
+
+    @Test
     void headerOnlyFileMovesToDone() throws Exception {
         published.expectedMessageCount(0);
 

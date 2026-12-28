@@ -26,6 +26,8 @@ build time, and call PolicyCore through the `camel-cxf-soap` component in POJO m
 - Typed request, response and fault classes; a contract change breaks the build, not production.
 - Code generation adds a step to the build: the Gradle task `wsdl2java` runs CXF's `WSDLToJava` (same CXF version as
   Camel) into `build/generated/sources/cxf`. Generated code is never committed; it is rebuilt from the WSDL.
+  `CodegenVersionTest` fails when the CXF version on the runtime classpath (from Camel) differs from the
+  code generation version, so an upgrade cannot drift silently.
   A plain `JavaExec` task was chosen over a third-party Gradle plugin to avoid one more dependency on a plugin
   that has to keep up with Gradle releases.
 - Retries and the circuit breaker are configured in the route like everything else.

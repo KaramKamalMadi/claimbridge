@@ -10,6 +10,12 @@ import org.springframework.stereotype.Component;
 public class PolicyCoreMapper {
 
     public Policy toPolicy(com.claimbridge.policy.soap.Policy soap) {
+        if (soap.getStatus() == null) {
+            throw new UnexpectedPolicyDataException(soap.getPolicyNumber(), "status");
+        }
+        if (soap.getCoverageStart() == null) {
+            throw new UnexpectedPolicyDataException(soap.getPolicyNumber(), "coverageStart");
+        }
         return new Policy(
                 soap.getPolicyNumber(),
                 soap.getHolderName(),
