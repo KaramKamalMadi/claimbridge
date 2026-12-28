@@ -40,10 +40,16 @@ class ClaimbridgeApplicationTests {
     }
 
     @Test
-    void healthEndpointReportsUp() {
-        String body = RestClient.create("http://localhost:" + port)
-                .get().uri("/actuator/health")
-                .retrieve().body(String.class);
+    void healthEndpointReportsUpOnceAllConsumersHaveStarted() throws InterruptedException {
+        RestClient client = RestClient.builder()
+                .baseUrl("http://localhost:" + port)
+                .defaultStatusHandler(status -> true, (request, response) -> { })
+                .build();
+        String body = "";
+        for (int attempt = 0; attempt < 50 && !body.contains("\"status\":\"UP\""); attempt++) {
+            Thread.sleep(200);
+            body = client.get().uri("/actuator/health").retrieve().body(String.class);
+        }
 
         assertThat(body).contains("\"status\":\"UP\"");
     }
