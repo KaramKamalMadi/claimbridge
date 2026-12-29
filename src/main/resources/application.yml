@@ -29,6 +29,9 @@ claimbridge:
     retry-delay: 30s
   policycore:
     url: http://localhost:8089/policycore
+    timeout: 3s
+    retries: 2
+    retry-delay: 500ms
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

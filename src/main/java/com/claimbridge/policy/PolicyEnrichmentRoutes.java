@@ -1,10 +1,20 @@
 package com.claimbridge.policy;
 
+import com.claimbridge.claim.Policy;
+import com.claimbridge.policy.soap.PolicyNotFoundFault;
+import org.apache.camel.Exchange;
+import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PolicyEnrichmentRoutes extends RouteBuilder {
+
+    private final PolicyCoreProperties policyCore;
+
+    public PolicyEnrichmentRoutes(PolicyCoreProperties policyCore) {
+        this.policyCore = policyCore;
+    }
 
     @Override
     public void configure() {
@@ -20,8 +30,30 @@ public class PolicyEnrichmentRoutes extends RouteBuilder {
 
         from("direct:policy-lookup").routeId("policy-lookup")
                 .errorHandler(noErrorHandler())
+                .to("direct:policy-call");
+
+        from("direct:policy-call").routeId("policy-call")
+                .errorHandler(defaultErrorHandler()
+                        .maximumRedeliveries(policyCore.retries())
+                        .redeliveryDelay(policyCore.retryDelay().toMillis())
+                        .useExponentialBackOff()
+                        .retryAttemptedLogLevel(LoggingLevel.WARN)
+                        .logStackTrace(false))
+                .onException(PolicyNotFoundFault.class)
+                    .maximumRedeliveries(0)
+                    .handled(true)
+                    .setBody(constant(PolicyLookup.notFound()))
+                .end()
+                .onException(UnexpectedPolicyDataException.class)
+                    .maximumRedeliveries(0)
+                .end()
                 .setBody(simple("${body.policyNumber}"))
                 .to("cxf:bean:policyCore")
-                .bean(PolicyCoreMapper.class, "toPolicy");
+                .bean(PolicyCoreMapper.class, "toPolicy")
+                .process(PolicyEnrichmentRoutes::found);
+    }
+
+    private static void found(Exchange exchange) {
+        exchange.getMessage().setBody(PolicyLookup.found(exchange.getMessage().getBody(Policy.class)));
     }
 }

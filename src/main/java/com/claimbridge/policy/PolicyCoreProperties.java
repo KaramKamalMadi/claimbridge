@@ -1,7 +1,8 @@
 package com.claimbridge.policy;
 
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("claimbridge.policycore")
-public record PolicyCoreProperties(String url) {
+public record PolicyCoreProperties(String url, Duration timeout, int retries, Duration retryDelay) {
 }

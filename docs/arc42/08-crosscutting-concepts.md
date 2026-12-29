@@ -83,8 +83,8 @@ After validation, the policy check and the router add their own codes:
 |-------|----------|--------|
 | Business validation fails | No retry | `claims.rejected` with all reason codes; REST caller gets `400` with the same codes |
 | Policy unknown (SOAP fault `PolicyNotFound`) | No retry | `claims.rejected`, reason `UNKNOWN_POLICY` |
-| PolicyCore timeout / 5xx / SOAP fault other than `PolicyNotFound` | Retry 2× with backoff, circuit breaker (planned) | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING` (planned). **Today:** REST caller gets `500`, a broker row fails and the whole file moves to `.error` |
-| PolicyCore returns a policy without status or coverage start | No retry | `UnexpectedPolicyDataException`; handled like an outage |
+| PolicyCore timeout / 5xx / SOAP fault other than `PolicyNotFound` | 3 s timeout per attempt, retry 2× with exponential backoff (500 ms, 1 s); circuit breaker (planned) | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING` (planned). **Today:** REST caller gets `500`, a broker row fails and the whole file moves to `.error` |
+| PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage |
 | Kafka unavailable | Retry with backoff | Then Dead Letter Channel: claim stored in the `dead_letter` table for replay; REST caller gets `503` |
 | Database unavailable | Retry with backoff | REST caller gets `503`; the broker file stays in the inbox and is picked up again |
 | Unparsable CSV file | No retry | File moves to `.error`, summary records the failure |
@@ -115,6 +115,10 @@ claimbridge:
     retention: 90d                 # keys older than this are deleted (hourly)
     lease: 2m                      # an unconfirmed key older than this is taken over (crash recovery)
     retry-delay: 30s               # broker row waiting for a claim still in progress
+  policycore:
+    timeout: 3s                    # connect and receive timeout per attempt
+    retries: 2                     # technical errors only; PolicyNotFound is never retried
+    retry-delay: 500ms             # doubled on each retry
   routing:
     review-amount-limit: 2000      # EUR; above this a claim goes to review
     max-reporting-delay: 30d       # reported later than this after the loss → review
