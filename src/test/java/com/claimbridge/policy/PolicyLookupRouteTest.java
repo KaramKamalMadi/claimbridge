@@ -2,6 +2,7 @@ package com.claimbridge.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.KafkaTestConfiguration;
 import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
@@ -29,7 +30,7 @@ import org.testcontainers.containers.GenericContainer;
         "claimbridge.policycore.timeout=500ms",
         "claimbridge.policycore.retries=2",
         "claimbridge.policycore.retry-delay=50ms"})
-@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class})
+@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class, KafkaTestConfiguration.class})
 class PolicyLookupRouteTest {
 
     @Autowired

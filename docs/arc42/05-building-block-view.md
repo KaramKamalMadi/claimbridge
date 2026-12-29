@@ -80,11 +80,12 @@ intake    │                                 ├─► validation ─► duplic
 | Processing | `policy-call` | `direct:policy-call` | SOAP call `cxf:bean:policyCore` (POJO mode, generated client, 3 s timeout), `PolicyCoreMapper` to the canonical `Policy`; technical errors are retried 2× with exponential backoff; `PolicyNotFound` is an answer and not retried. Returns a `PolicyLookup` (found / not found) | back to the circuit breaker |
 | Processing | `routing` | `direct:routing` | `ClaimRouter`: loss outside the coverage → rejected; amount above limit or late report → review (added to a `POLICY_CHECK_PENDING` from enrichment); else accepted | `claim-publisher` |
 | Housekeeping | `received-claim-cleanup` | timer, hourly | Deletes received claims older than the retention (90 days) | – |
-| Output | `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
+| Output | `claim-publisher` | `direct:publish` | Single end of the pipeline: sends a copy of the exchange to `claim-event` and waits for the result, so the claim stays the body; logs decision and reasons | `claim-event` |
+| Output | `claim-event` | `direct:claim-event` | Marshals the claim to JSON, key = claim ID, only the `X-Correlation-Id` header ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | Kafka `claims.accepted` / `claims.review` / `claims.rejected` |
 
 - **Why the REST intake has two routes:** `partner-api` knows HTTP, `partner-intake` only the translation.
   The rest of the pipeline attaches to `partner-intake` and can be tested with `AdviceWith` without HTTP
   ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)).
 - **How the pipeline grows:** it was built end to end first and grew inward (duplicate check, then policy
-  enrichment), then got its resilience (timeouts, retries, circuit breaker). Next, the publisher sends to Kafka
-  instead of logging.
+  enrichment), then got its resilience (timeouts, retries, circuit breaker); the publisher now sends to Kafka
+  instead of logging. Next: a dead letter table for batch rows that cannot be published.

@@ -18,5 +18,7 @@ health checks. Postgres uses host port 5433 so it does not clash with a local Po
 The broker inbox is the folder `claimbridge.intake.inbox` (default `data/inbox`, git-ignored); processed
 files move to `data/inbox/.done`, unreadable ones to `data/inbox/.error`.
 Kafka has two listeners: `localhost:9092` for the service on the host and `kafka:29092` for other containers.
+The topics `claims.accepted`, `claims.review` and `claims.rejected` are created on first use (broker default);
+kafka-ui on http://localhost:8081 shows them and their events.
 
 A production deployment (Kubernetes, managed Kafka) is out of scope for this project.

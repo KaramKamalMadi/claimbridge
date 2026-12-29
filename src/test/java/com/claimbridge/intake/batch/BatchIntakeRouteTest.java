@@ -2,6 +2,7 @@ package com.claimbridge.intake.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.KafkaTestConfiguration;
 import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
@@ -46,7 +47,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @UseAdviceWith
 @DirtiesContext
 @SpringBootTest(properties = {"claimbridge.duplicate-check.lease=1s", "claimbridge.duplicate-check.retry-delay=300ms"})
-@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class})
+@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class, KafkaTestConfiguration.class})
 class BatchIntakeRouteTest {
 
     private static final String HEADER = "broker_ref;policy_no;loss_date;loss_type;amount_eur;description";

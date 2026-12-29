@@ -60,6 +60,7 @@ dependencies {
     implementation("org.apache.camel.springboot:camel-csv-starter")
     implementation("org.apache.camel.springboot:camel-cxf-soap-starter")
     implementation("org.apache.camel.springboot:camel-resilience4j-starter")
+    implementation("org.apache.camel.springboot:camel-kafka-starter")
 
     cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-frontend-jaxws:$cxfVersion")
     cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-databinding-jaxb:$cxfVersion")
@@ -72,6 +73,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-kafka")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

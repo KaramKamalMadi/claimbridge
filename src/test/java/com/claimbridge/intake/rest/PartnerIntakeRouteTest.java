@@ -2,6 +2,8 @@ package com.claimbridge.intake.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.ClaimEvents;
+import com.claimbridge.KafkaTestConfiguration;
 import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
@@ -22,6 +24,7 @@ import org.apache.camel.builder.AdviceWith;
 import org.apache.camel.component.mock.MockEndpoint;
 import org.apache.camel.test.spring.junit6.CamelSpringBootTest;
 import org.apache.camel.test.spring.junit6.UseAdviceWith;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,12 +37,13 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
+import org.testcontainers.kafka.KafkaContainer;
 
 @CamelSpringBootTest
 @UseAdviceWith
 @DirtiesContext
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class})
+@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class, KafkaTestConfiguration.class})
 class PartnerIntakeRouteTest {
 
     private static final String CLAIM_TEMPLATE = """
@@ -59,6 +63,9 @@ class PartnerIntakeRouteTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    KafkaContainer kafka;
 
     @LocalServerPort
     int port;
@@ -322,6 +329,16 @@ class PartnerIntakeRouteTest {
         String germanDate = validClaim().replaceAll("\\d{4}-\\d{2}-\\d{2}", "01.12.2026");
 
         assertThat(post(germanDate, null, String.class).getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void acceptedClaimIsPublishedToKafkaAndTheResponseCarriesNoKafkaHeaders() {
+        ResponseEntity<ClaimReceipt> response = post(validClaim(), "corr-kafka", ClaimReceipt.class);
+
+        ConsumerRecord<String, String> event = ClaimEvents.await(kafka, "claims.accepted", response.getBody().claimId());
+        assertThat(ClaimEvents.header(event, "X-Correlation-Id")).isEqualTo("corr-kafka");
+        assertThat(response.getHeaders().headerNames()).noneMatch(name -> name.toLowerCase().startsWith("kafka"));
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
     }
 
     @Test

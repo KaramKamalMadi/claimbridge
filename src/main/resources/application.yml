@@ -9,6 +9,12 @@ spring:
 camel:
   main:
     name: claimbridge
+  component:
+    kafka:
+      brokers: localhost:9092
+      max-block-ms: 5000
+      request-timeout-ms: 5000
+      delivery-timeout-ms: 15000
   dataformat:
     jackson:
       module-class-names: com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
@@ -37,6 +43,10 @@ claimbridge:
       sliding-window: 10
       minimum-calls: 5
       open-duration: 30s
+  events:
+    accepted-topic: claims.accepted
+    review-topic: claims.review
+    rejected-topic: claims.rejected
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

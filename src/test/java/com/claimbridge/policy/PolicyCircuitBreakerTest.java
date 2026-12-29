@@ -2,6 +2,7 @@ package com.claimbridge.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.KafkaTestConfiguration;
 import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
 import com.claimbridge.claim.Claim;
@@ -26,7 +27,7 @@ import org.springframework.context.annotation.Import;
         "claimbridge.policycore.circuit-breaker.minimum-calls=2",
         "claimbridge.policycore.circuit-breaker.sliding-window=2",
         "claimbridge.policycore.circuit-breaker.open-duration=1s"})
-@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class})
+@Import({TestcontainersConfiguration.class, PolicyCoreMockConfiguration.class, KafkaTestConfiguration.class})
 class PolicyCircuitBreakerTest {
 
     private static final String ACTIVE = "POL-12345678";

@@ -86,7 +86,7 @@ After validation, the policy check and the router add their own codes:
 | Policy unknown (SOAP fault `PolicyNotFound`) | No retry | `claims.rejected`, reason `UNKNOWN_POLICY` |
 | PolicyCore timeout / 5xx / SOAP fault other than `PolicyNotFound` | 3 s timeout per attempt, retry 2× with exponential backoff (500 ms, 1 s); circuit breaker opens after repeated failures ([ADR 0010](../adr/0010-policycore-resilience-with-camel-circuit-breaker.md)) | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING`; REST caller gets `202`, the broker file moves to `.done` |
 | PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage (review, `POLICY_CHECK_PENDING`) |
-| Kafka unavailable | Retry with backoff | Then Dead Letter Channel: claim stored in the `dead_letter` table for replay; REST caller gets `503` |
+| Kafka unavailable | Retries by the Kafka producer for up to 15 s (`delivery-timeout-ms`; at most 5 s waiting for the broker, `max-block-ms`), not by Camel ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | Then Dead Letter Channel: claim stored in the `dead_letter` table for replay; REST caller gets `503` (planned). **Today:** the claim fails, its duplicate-check key is released; REST caller gets `500`, the broker file moves to `.error` |
 | Database unavailable | Retry with backoff | REST caller gets `503`; the broker file stays in the inbox and is picked up again |
 | Unparsable CSV file | No retry | File moves to `.error`, summary records the failure |
 
@@ -125,10 +125,17 @@ claimbridge:
       sliding-window: 10           # … counted over this many calls …
       minimum-calls: 5             # … once at least this many were made
       open-duration: 30s           # fail fast this long, then one trial call
+  events:
+    accepted-topic: claims.accepted
+    review-topic: claims.review
+    rejected-topic: claims.rejected
   routing:
     review-amount-limit: 2000      # EUR; above this a claim goes to review
     max-reporting-delay: 30d       # reported later than this after the loss → review
 ```
+
+The Kafka client is configured under `camel.component.kafka` (`brokers`, default `localhost:9092`, and the
+producer timeouts `max-block-ms` 5 s, `request-timeout-ms` 5 s, `delivery-timeout-ms` 15 s).
 
 Override example: `CLAIMBRIDGE_ROUTING_REVIEW_AMOUNT_LIMIT=5000`.
 
@@ -137,13 +144,14 @@ Override example: `CLAIMBRIDGE_ROUTING_REVIEW_AMOUNT_LIMIT=5000`.
 | Level | Tool | What |
 |-------|------|------|
 | Unit | JUnit, AssertJ | Mapping, validation, routing rules; no Spring, no Docker |
-| Route | `@CamelSpringBootTest`, `AdviceWith`, `MockEndpoint`, Testcontainers PostgreSQL | The pipeline in the running application, its end replaced by a mock; real database in a container |
-| Integration | Testcontainers (PostgreSQL, Kafka), WireMock | Whole flow against real infrastructure |
+| Route | `@CamelSpringBootTest`, `AdviceWith`, `MockEndpoint` | The pipeline in the running application; a mock at the end of the publisher records every published claim |
+| Integration | Testcontainers (PostgreSQL, Kafka, WireMock) | Whole flow against real infrastructure; tests read the events back from Kafka (`ClaimEvents`) |
 | Contract | WSDL in the repository, generated client | PolicyCore interface |
 
-CI (GitHub Actions) runs all levels on every push. Every `@SpringBootTest` imports
-`TestcontainersConfiguration`, which starts `postgres:17` and connects the application to it
-(`@ServiceConnection`); Flyway creates the schema exactly as in production.
+CI (GitHub Actions) runs all levels on every push. Every `@SpringBootTest` imports three test
+configurations: `TestcontainersConfiguration` starts `postgres:17` and connects the application to it
+(`@ServiceConnection`; Flyway creates the schema exactly as in production), `PolicyCoreMockConfiguration`
+starts WireMock with the PolicyCore mappings, `KafkaTestConfiguration` starts `apache/kafka:4.4.0`.
 
 ## 8.6 Observability
 
