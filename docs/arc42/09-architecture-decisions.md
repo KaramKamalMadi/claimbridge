@@ -13,3 +13,4 @@ Decisions are recorded as ADRs in [`docs/adr`](../adr/README.md).
 | [0007](../adr/0007-rest-intake-with-camel-rest-dsl.md) | REST intake with the Camel REST DSL on platform-http | accepted |
 | [0008](../adr/0008-business-validation-with-reason-codes.md) | Business validation in plain Java with reason codes | accepted |
 | [0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md) | Own idempotent repository that keeps the first claim ID | accepted |
+| [0010](../adr/0010-policycore-resilience-with-camel-circuit-breaker.md) | Timeout, retry and circuit breaker around PolicyCore; review as fallback | accepted |

@@ -32,6 +32,11 @@ claimbridge:
     timeout: 3s
     retries: 2
     retry-delay: 500ms
+    circuit-breaker:
+      failure-rate: 50
+      sliding-window: 10
+      minimum-calls: 5
+      open-duration: 30s
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d

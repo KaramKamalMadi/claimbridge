@@ -53,6 +53,14 @@ class ClaimRouterTest {
     }
 
     @Test
+    void keepsTheReviewReasonOfAPendingPolicyCheck() {
+        Claim claim = claim("5000.00", 10).withOutcome(Outcome.review(List.of(Reason.POLICY_CHECK_PENDING)));
+
+        assertThat(router.route(claim).outcome())
+                .isEqualTo(Outcome.review(List.of(Reason.POLICY_CHECK_PENDING, Reason.AMOUNT_ABOVE_LIMIT)));
+    }
+
+    @Test
     void lossOutsideTheCoveragePeriodIsRejected() {
         Claim claim = claim("5000.00", 60).withPolicy(policyEndingOn(LocalDate.of(2020, 12, 31)));
 

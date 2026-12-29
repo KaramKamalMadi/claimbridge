@@ -133,15 +133,17 @@ class PartnerIntakeRouteTest {
     }
 
     @Test
-    void policyCoreOutageIsATechnicalErrorNotAnUnknownPolicy() throws Exception {
-        published.expectedMessageCount(0);
+    void policyCoreOutageSendsTheClaimToReview() throws Exception {
+        published.expectedMessageCount(2);
 
-        ResponseEntity<String> unavailable = post(validClaim().replace("POL-12345678", "POL-00000503"), null, String.class);
-        ResponseEntity<String> internalFault = post(validClaim().replace("POL-12345678", "POL-00000500"), null, String.class);
+        ResponseEntity<ClaimReceipt> unavailable = post(validClaim().replace("POL-12345678", "POL-00000503"), null, ClaimReceipt.class);
+        ResponseEntity<ClaimReceipt> internalFault = post(validClaim().replace("POL-12345678", "POL-00000500"), null, ClaimReceipt.class);
 
-        assertThat(unavailable.getStatusCode().value()).isEqualTo(500);
-        assertThat(internalFault.getStatusCode().value()).isEqualTo(500);
+        assertThat(unavailable.getStatusCode().value()).isEqualTo(202);
+        assertThat(internalFault.getStatusCode().value()).isEqualTo(202);
         published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges()).extracting(e -> e.getMessage().getBody(Claim.class).outcome())
+                .containsOnly(Outcome.review(List.of(Reason.POLICY_CHECK_PENDING)));
     }
 
     @Test

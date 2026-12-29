@@ -28,9 +28,22 @@ public class PolicyEnrichmentRoutes extends RouteBuilder {
                         .to("direct:routing")
                 .end();
 
+        PolicyCoreProperties.CircuitBreaker breaker = policyCore.circuitBreaker();
         from("direct:policy-lookup").routeId("policy-lookup")
                 .errorHandler(noErrorHandler())
-                .to("direct:policy-call");
+                .circuitBreaker().id("policycore-breaker")
+                    .resilience4jConfiguration()
+                        .failureRateThreshold(breaker.failureRate())
+                        .slidingWindowSize(breaker.slidingWindow())
+                        .minimumNumberOfCalls(breaker.minimumCalls())
+                        .waitDurationInOpenState(String.valueOf(breaker.openDuration().toMillis()))
+                        .permittedNumberOfCallsInHalfOpenState(1)
+                    .end()
+                    .to("direct:policy-call")
+                .onFallback()
+                    .log(LoggingLevel.WARN, "PolicyCore unavailable, claim goes to review: ${exception.message}")
+                    .setBody(constant(PolicyLookup.unavailable()))
+                .end();
 
         from("direct:policy-call").routeId("policy-call")
                 .errorHandler(defaultErrorHandler()
@@ -38,7 +51,8 @@ public class PolicyEnrichmentRoutes extends RouteBuilder {
                         .redeliveryDelay(policyCore.retryDelay().toMillis())
                         .useExponentialBackOff()
                         .retryAttemptedLogLevel(LoggingLevel.WARN)
-                        .logStackTrace(false))
+                        .logStackTrace(false)
+                        .logExhausted(false))
                 .onException(PolicyNotFoundFault.class)
                     .maximumRedeliveries(0)
                     .handled(true)

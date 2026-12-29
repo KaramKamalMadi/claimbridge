@@ -1,7 +1,6 @@
 package com.claimbridge.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
@@ -14,8 +13,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
-import org.apache.camel.CamelExecutionException;
+import org.apache.camel.CamelContext;
 import org.apache.camel.ProducerTemplate;
+import org.apache.camel.component.resilience4j.ResilienceProcessor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +36,9 @@ class PolicyLookupRouteTest {
     ProducerTemplate template;
 
     @Autowired
+    CamelContext camelContext;
+
+    @Autowired
     GenericContainer<?> policyCoreMock;
 
     @Test
@@ -48,8 +51,8 @@ class PolicyLookupRouteTest {
     }
 
     @Test
-    void slowAnswerTimesOutAndFailsAfterTwoRetries() {
-        assertThatThrownBy(() -> lookUp("POL-00000408")).isInstanceOf(CamelExecutionException.class);
+    void slowAnswerTimesOutAndIsUnavailableAfterTwoRetries() {
+        assertThat(lookUp("POL-00000408").status()).isEqualTo(PolicyLookup.Status.UNAVAILABLE);
 
         assertThat(callsFor("POL-00000408")).isEqualTo(3);
     }
@@ -63,11 +66,17 @@ class PolicyLookupRouteTest {
     }
 
     @Test
-    void unexpectedPolicyDataFailsWithoutRetry() {
-        assertThatThrownBy(() -> lookUp("POL-00000422"))
-                .hasRootCauseInstanceOf(UnexpectedPolicyDataException.class);
+    void unexpectedPolicyDataIsUnavailableWithoutRetry() {
+        assertThat(lookUp("POL-00000422").status()).isEqualTo(PolicyLookup.Status.UNAVAILABLE);
 
         assertThat(callsFor("POL-00000422")).isEqualTo(1);
+    }
+
+    @Test
+    void breakerStaysOpenForTheConfiguredDuration() {
+        ResilienceProcessor breaker = camelContext.getProcessor("policycore-breaker", ResilienceProcessor.class);
+
+        assertThat(breaker.getCircuitBreakerWaitDurationInOpenState()).isEqualTo(30_000);
     }
 
     private PolicyLookup lookUp(String policyNumber) {

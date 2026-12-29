@@ -20,6 +20,7 @@ class PolicyEnrichmentStrategy implements AggregationStrategy {
         Claim enriched = switch (lookup.status()) {
             case FOUND -> claim.withPolicy(lookup.policy());
             case NOT_FOUND -> claim.withOutcome(Outcome.rejected(List.of(Reason.UNKNOWN_POLICY)));
+            case UNAVAILABLE -> claim.withOutcome(Outcome.review(List.of(Reason.POLICY_CHECK_PENDING)));
         };
         claimExchange.getMessage().setBody(enriched);
         return claimExchange;

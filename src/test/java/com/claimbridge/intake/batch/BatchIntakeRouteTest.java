@@ -210,6 +210,19 @@ class BatchIntakeRouteTest {
     }
 
     @Test
+    void rowDuringAPolicyCoreOutageGoesToReviewAndTheFileToDone() throws Exception {
+        published.expectedMessageCount(2);
+
+        drop("outage.csv", HEADER, "B-15;POL-00000503;" + RECENT + ";Glas;99,00;Fenster",
+                "B-16;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        awaitFile(INBOX.resolve(".done/outage.csv"));
+        published.assertIsSatisfied();
+        assertThat(published.getReceivedExchanges()).extracting(e -> e.getMessage().getBody(Claim.class).outcome())
+                .containsExactly(Outcome.review(List.of(Reason.POLICY_CHECK_PENDING)), Outcome.accepted());
+    }
+
+    @Test
     void headerOnlyFileMovesToDone() throws Exception {
         published.expectedMessageCount(0);
 

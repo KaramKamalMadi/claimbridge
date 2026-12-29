@@ -82,11 +82,16 @@ sequenceDiagram
     PC--xCB: timeout
     CB->>PC: retry 2x with backoff
     PC--xCB: timeout
-    CB-->>E: fallback: policy unknown
+    CB-->>E: fallback: policy unavailable
     E->>CR: claim with POLICY_CHECK_PENDING
     CR->>K: claims.review
-    Note over CB: after repeated failures the breaker opens:<br/>calls fail fast for 30 s, claims go straight to review
+    Note over CB: after repeated failures the breaker opens:<br/>calls fail fast for 30 s, claims go straight to review<br/>then one trial call decides whether it closes again
 ```
+
+A `PolicyNotFound` fault is an answer, not a failure: the claim is rejected (`UNKNOWN_POLICY`) and the
+breaker does not count it. A claim sent to review because of PolicyCore keeps its other review reasons
+(e.g. `[POLICY_CHECK_PENDING, AMOUNT_ABOVE_LIMIT]`). A broker file is no longer stopped by an outage: its
+rows go to review and the file moves to `.done`.
 
 ## 6.4 Same claim delivered twice
 

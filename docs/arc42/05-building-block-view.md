@@ -75,10 +75,10 @@ intake    │                                 ├─► validation ─► duplic
 | Intake (file) | `batch-intake` | inbox folder (`*.csv`, UTF-8) | Reads the file, checks the header, splits it into rows (Splitter), maps each row with `BrokerCsvMapper`, sets the correlation ID | `validation` per row; file to `.done`, or `.error` if it cannot be read |
 | Processing | `validation` | `direct:validation` | `ClaimValidator`: all business rules, rejected claims get every reason code ([ADR 0008](../adr/0008-business-validation-with-reason-codes.md)) | rejected → `claim-publisher`, valid → `duplicate-check` |
 | Processing | `duplicate-check` | `direct:duplicate-check` | Idempotent Consumer on `source:externalReference` with `ReceivedClaimRepository` (table `received_claim`) ([ADR 0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md)); the key is confirmed once the claim is published; a repeat of a confirmed key is stopped, a repeat of a key still in progress fails with `ClaimInProgressException` | new → `policy-enrichment` (a rejected result releases the key); duplicate → stops (REST `200` with the first claim ID); in progress → REST `409`, broker row retried |
-| Processing | `policy-enrichment` | `direct:policy-enrichment` | Content Enricher: calls `policy-lookup` and merges the policy into the claim; fault `PolicyNotFound` → rejected `UNKNOWN_POLICY` ([ADR 0004](../adr/0004-soap-client-with-camel-cxf.md)) | rejected → `claim-publisher`, else `routing` |
-| Processing | `policy-lookup` | `direct:policy-lookup` | Entry point of the lookup; gets the circuit breaker next | `policy-call` |
-| Processing | `policy-call` | `direct:policy-call` | SOAP call `cxf:bean:policyCore` (POJO mode, generated client, 3 s timeout), `PolicyCoreMapper` to the canonical `Policy`; technical errors are retried 2× with exponential backoff; `PolicyNotFound` is an answer and not retried. Returns a `PolicyLookup` (found / not found) | back to the enricher |
-| Processing | `routing` | `direct:routing` | `ClaimRouter`: loss outside the coverage → rejected; amount above limit or late report → review; else accepted | `claim-publisher` |
+| Processing | `policy-enrichment` | `direct:policy-enrichment` | Content Enricher: calls `policy-lookup` and merges the result into the claim: policy found → added; `PolicyNotFound` → rejected `UNKNOWN_POLICY`; unavailable → review `POLICY_CHECK_PENDING` ([ADR 0004](../adr/0004-soap-client-with-camel-cxf.md)) | rejected → `claim-publisher`, else `routing` |
+| Processing | `policy-lookup` | `direct:policy-lookup` | Circuit Breaker (Resilience4j) around `policy-call`; open after repeated failures, fallback "unavailable" ([ADR 0010](../adr/0010-policycore-resilience-with-camel-circuit-breaker.md)) | `policy-call`, or the fallback |
+| Processing | `policy-call` | `direct:policy-call` | SOAP call `cxf:bean:policyCore` (POJO mode, generated client, 3 s timeout), `PolicyCoreMapper` to the canonical `Policy`; technical errors are retried 2× with exponential backoff; `PolicyNotFound` is an answer and not retried. Returns a `PolicyLookup` (found / not found) | back to the circuit breaker |
+| Processing | `routing` | `direct:routing` | `ClaimRouter`: loss outside the coverage → rejected; amount above limit or late report → review (added to a `POLICY_CHECK_PENDING` from enrichment); else accepted | `claim-publisher` |
 | Housekeeping | `received-claim-cleanup` | timer, hourly | Deletes received claims older than the retention (90 days) | – |
 | Output | `claim-publisher` | `direct:publish` | Single end of the pipeline; logs decision and reasons | Kafka (planned) |
 
@@ -86,5 +86,5 @@ intake    │                                 ├─► validation ─► duplic
   The rest of the pipeline attaches to `partner-intake` and can be tested with `AdviceWith` without HTTP
   ([ADR 0007](../adr/0007-rest-intake-with-camel-rest-dsl.md)).
 - **How the pipeline grows:** it was built end to end first and grew inward (duplicate check, then policy
-  enrichment), then got its resilience (timeouts and retries). Next, the PolicyCore call gets a circuit breaker, and
-  the publisher sends to Kafka instead of logging.
+  enrichment), then got its resilience (timeouts, retries, circuit breaker). Next, the publisher sends to Kafka
+  instead of logging.

@@ -76,6 +76,7 @@ After validation, the policy check and the router add their own codes:
 | Loss date within the coverage period (start and end inclusive, open end allowed); a `CANCELLED` policy without end date covers nothing | `POLICY_NOT_ACTIVE` | rejected; overrides the review rules, since review cannot create coverage |
 | Amount at most 2,000 EUR | `AMOUNT_ABOVE_LIMIT` | review |
 | Reported at most 30 days after the loss | `LATE_REPORT` | review |
+| PolicyCore answered (after retries, breaker closed) | `POLICY_CHECK_PENDING` | review; the other review rules still add their codes |
 
 ## 8.2 Error handling
 
@@ -83,8 +84,8 @@ After validation, the policy check and the router add their own codes:
 |-------|----------|--------|
 | Business validation fails | No retry | `claims.rejected` with all reason codes; REST caller gets `400` with the same codes |
 | Policy unknown (SOAP fault `PolicyNotFound`) | No retry | `claims.rejected`, reason `UNKNOWN_POLICY` |
-| PolicyCore timeout / 5xx / SOAP fault other than `PolicyNotFound` | 3 s timeout per attempt, retry 2× with exponential backoff (500 ms, 1 s); circuit breaker (planned) | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING` (planned). **Today:** REST caller gets `500`, a broker row fails and the whole file moves to `.error` |
-| PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage |
+| PolicyCore timeout / 5xx / SOAP fault other than `PolicyNotFound` | 3 s timeout per attempt, retry 2× with exponential backoff (500 ms, 1 s); circuit breaker opens after repeated failures ([ADR 0010](../adr/0010-policycore-resilience-with-camel-circuit-breaker.md)) | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING`; REST caller gets `202`, the broker file moves to `.done` |
+| PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage (review, `POLICY_CHECK_PENDING`) |
 | Kafka unavailable | Retry with backoff | Then Dead Letter Channel: claim stored in the `dead_letter` table for replay; REST caller gets `503` |
 | Database unavailable | Retry with backoff | REST caller gets `503`; the broker file stays in the inbox and is picked up again |
 | Unparsable CSV file | No retry | File moves to `.error`, summary records the failure |
@@ -119,6 +120,11 @@ claimbridge:
     timeout: 3s                    # connect and receive timeout per attempt
     retries: 2                     # technical errors only; PolicyNotFound is never retried
     retry-delay: 500ms             # doubled on each retry
+    circuit-breaker:
+      failure-rate: 50             # % of the last calls that failed …
+      sliding-window: 10           # … counted over this many calls …
+      minimum-calls: 5             # … once at least this many were made
+      open-duration: 30s           # fail fast this long, then one trial call
   routing:
     review-amount-limit: 2000      # EUR; above this a claim goes to review
     max-reporting-delay: 30d       # reported later than this after the loss → review

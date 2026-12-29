@@ -59,6 +59,7 @@ dependencies {
     implementation("org.apache.camel.springboot:camel-file-starter")
     implementation("org.apache.camel.springboot:camel-csv-starter")
     implementation("org.apache.camel.springboot:camel-cxf-soap-starter")
+    implementation("org.apache.camel.springboot:camel-resilience4j-starter")
 
     cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-frontend-jaxws:$cxfVersion")
     cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-databinding-jaxb:$cxfVersion")

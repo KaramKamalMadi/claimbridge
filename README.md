@@ -7,7 +7,7 @@ with policy data from a legacy policy administration system (SOAP). It validates
 routes every claim and publishes the result as an event to Kafka.
 
 > Status: in development. Both channels (REST and broker CSV) run through validation, duplicate check,
-> PolicyCore enrichment (SOAP) and routing; resilience and Kafka publishing follow.
+> PolicyCore enrichment (SOAP, with timeout, retries and circuit breaker) and routing; Kafka publishing follows.
 
 ## Overview
 

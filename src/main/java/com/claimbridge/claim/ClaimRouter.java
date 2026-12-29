@@ -22,7 +22,7 @@ public class ClaimRouter {
         if (claim.policy() != null && !claim.policy().covers(claim.lossDate())) {
             return claim.withOutcome(Outcome.rejected(List.of(Reason.POLICY_NOT_ACTIVE)));
         }
-        List<Reason> reasons = new ArrayList<>();
+        List<Reason> reasons = new ArrayList<>(claim.outcome() == null ? List.of() : claim.outcome().reasons());
         if (claim.claimedAmount().amount().compareTo(properties.reviewAmountLimit()) > 0) {
             reasons.add(Reason.AMOUNT_ABOVE_LIMIT);
         }
