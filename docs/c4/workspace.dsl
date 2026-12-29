@@ -22,7 +22,7 @@ workspace "claimbridge" "Insurance claims integration hub" {
                 audit = component "Audit" "Records every claim and outcome." "Camel Wire Tap"
                 batchSummary = component "Batch summary" "Collects the final outcome of every row of a file; when all rows are reported, writes the counts." "Camel Aggregator"
             }
-            db = container "claimbridge database" "Claims, duplicate-check keys, audit trail, batch summaries." "PostgreSQL" "Database"
+            db = container "claimbridge database" "Duplicate-check keys, dead letters, audit trail, batch summaries." "PostgreSQL" "Database"
             inbox = container "Broker inbox" "Folder where broker CSV files arrive." "File share" "Folder"
         }
 

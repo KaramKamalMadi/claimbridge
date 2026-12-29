@@ -2,6 +2,7 @@ package com.claimbridge.intake.batch;
 
 import com.claimbridge.duplicate.ClaimInProgressException;
 import com.claimbridge.duplicate.DuplicateCheckProperties;
+import com.claimbridge.outcome.EventNotPublishedException;
 import com.claimbridge.support.CorrelationId;
 import java.util.List;
 import org.apache.camel.Exchange;
@@ -32,6 +33,10 @@ public class BatchIntakeRoutes extends RouteBuilder {
         brokerCsv.setDelimiter(';');
         brokerCsv.setUseMaps(true);
         brokerCsv.setCaptureHeaderRecord(true);
+
+        onException(EventNotPublishedException.class)
+                .handled(true)
+                .to("direct:dead-letter");
 
         onException(InvalidBatchFileException.class)
                 .logStackTrace(false)

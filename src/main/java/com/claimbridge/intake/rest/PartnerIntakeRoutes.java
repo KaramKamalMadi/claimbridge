@@ -5,10 +5,12 @@ import static org.apache.camel.builder.PredicateBuilder.not;
 import com.claimbridge.claim.Claim;
 import com.claimbridge.duplicate.ClaimInProgressException;
 import com.claimbridge.duplicate.DuplicateCheckRoutes;
+import com.claimbridge.outcome.EventNotPublishedException;
 import com.claimbridge.support.CorrelationId;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.camel.Exchange;
+import org.apache.camel.LoggingLevel;
 import org.apache.camel.Message;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.rest.RestBindingMode;
@@ -40,6 +42,7 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                     .responseMessage().code(202).message("Claim received").endResponseMessage()
                     .responseMessage().code(200).message("Claim was already received; receipt of the first delivery").endResponseMessage()
                     .responseMessage().code(409).message("The same claim is still being processed; retry after the given seconds").endResponseMessage()
+                    .responseMessage().code(503).message("The claim could not be processed right now; retry after the given seconds").endResponseMessage()
                     .responseMessage().code(400).message("Body missing, not valid JSON, a field has the wrong type, or the claim is invalid").endResponseMessage()
                     .to("direct:partner-api");
 
@@ -49,6 +52,13 @@ public class PartnerIntakeRoutes extends RouteBuilder {
                     .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(409))
                     .setHeader("Retry-After", constant(5))
                     .setBody(constant(Map.of("error", "Claim is still being processed; retry later")))
+                .end()
+                .onException(EventNotPublishedException.class)
+                    .handled(true)
+                    .log(LoggingLevel.WARN, "${exception.message}")
+                    .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(503))
+                    .setHeader("Retry-After", constant(30))
+                    .setBody(constant(Map.of("error", "Claim could not be processed right now; retry later")))
                 .end()
                 .removeHeaders("*", CorrelationId.HEADER)
                 .choice()
