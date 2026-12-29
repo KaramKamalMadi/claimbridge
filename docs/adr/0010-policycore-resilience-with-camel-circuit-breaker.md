@@ -36,8 +36,9 @@ claim waits for the full timeout and its retries, and a broker file fails at the
 
 ## Consequences
 
-- An outage of PolicyCore costs at most 3 × 3 s plus backoff per claim until the breaker opens; after that
-  claims go to review at once.
+- Until the breaker opens, an outage costs each claim 3 attempts plus 1.5 s backoff; an attempt ends after
+  3 s without a connection or 3 s without data (not a total deadline per attempt). After that claims go to
+  review at once.
 - Review claims with `POLICY_CHECK_PENDING` have no policy data. Checking them again later is out of scope.
 - Camel reads `waitDurationInOpenState` as a duration in milliseconds when given a plain number; the route
   passes the configured `Duration` in milliseconds, and a test pins the 30 s.

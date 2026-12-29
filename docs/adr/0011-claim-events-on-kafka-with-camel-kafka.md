@@ -16,8 +16,9 @@ after publishing, ADR 0009).
   `claimbridge.events`). A consumer subscribes to the outcome it handles.
 - **Event = canonical claim as JSON** (ADR 0002), including `outcome.decision` and `outcome.reasons`,
   marshalled with Camel's Jackson configuration (ISO dates).
-- **Key = claim ID**, so all events of one claim land in the same partition in order and consumers can
-  de-duplicate by it (delivery is at-least-once, arc42 11 risk 1).
+- **Key = claim ID**, so all events of one claim land in the same partition in order. Delivery is
+  at-least-once; since a claim resent after a failed publish gets a new claim ID, consumers de-duplicate by
+  `source` + `externalReference` (arc42 11 risk 1).
 - **Header `X-Correlation-Id`** carries the correlation ID (arc42 8.3). Camel headers are not sent.
 - **Synchronous from the claim's point of view:** the pipeline waits for the broker's acknowledgement
   (`acks=all`, idempotent producer). A failed send fails the claim, so the duplicate-check key is released.
@@ -39,7 +40,8 @@ after publishing, ADR 0009).
 
 ## Consequences
 
-- Intake latency includes the Kafka acknowledgement (milliseconds normally, up to 15 s when Kafka is slow).
+- Intake latency includes the Kafka acknowledgement (milliseconds normally, up to about 20 s when Kafka is
+  unavailable: 5 s waiting for the broker plus the 15 s delivery timeout).
 - If Kafka is unavailable, the claim fails after the producer's timeouts; handling that failure is the
   Dead Letter Channel (arc42 8.2).
 - Topics are created on first use in the local Compose setup (broker default); a real environment

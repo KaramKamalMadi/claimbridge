@@ -86,7 +86,7 @@ After validation, the policy check and the router add their own codes:
 | Policy unknown (SOAP fault `PolicyNotFound`) | No retry | `claims.rejected`, reason `UNKNOWN_POLICY` |
 | PolicyCore timeout / 5xx / SOAP fault other than `PolicyNotFound` | 3 s timeout per attempt, retry 2× with exponential backoff (500 ms, 1 s); circuit breaker opens after repeated failures ([ADR 0010](../adr/0010-policycore-resilience-with-camel-circuit-breaker.md)) | Fallback: `claims.review`, reason `POLICY_CHECK_PENDING`; REST caller gets `202`, the broker file moves to `.done` |
 | PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage (review, `POLICY_CHECK_PENDING`) |
-| Kafka unavailable | Retries by the Kafka producer for up to 15 s (`delivery-timeout-ms`; at most 5 s waiting for the broker, `max-block-ms`), not by Camel ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | The duplicate-check key is released. Broker row: Dead Letter Channel, the row is stored in the table `dead_letter` with its event and the error, the other rows continue and the file moves to `.done`. REST caller: `503` with `Retry-After: 30` and no dead letter, since the caller resends |
+| Kafka unavailable | Retries by the Kafka producer: up to 5 s waiting for the broker (`max-block-ms`) plus up to 15 s delivery (`delivery-timeout-ms`), not by Camel ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | The duplicate-check key is released. Broker row: Dead Letter Channel, the row is stored in the table `dead_letter` with its event and the error, the other rows continue and the file moves to `.done`. REST caller: `503` with `Retry-After: 30` and no dead letter, since the caller resends |
 | Database unavailable | Retry with backoff | REST caller gets `503`; the broker file stays in the inbox and is picked up again |
 | Unparsable CSV file | No retry | File moves to `.error`, summary records the failure |
 
@@ -148,8 +148,8 @@ Override example: `CLAIMBRIDGE_ROUTING_REVIEW_AMOUNT_LIMIT=5000`.
 | Integration | Testcontainers (PostgreSQL, Kafka, WireMock) | Whole flow against real infrastructure; tests read the events back from Kafka (`ClaimEvents`) |
 | Contract | WSDL in the repository, generated client | PolicyCore interface |
 
-CI (GitHub Actions) runs all levels on every push. Every `@SpringBootTest` imports three test
-configurations: `TestcontainersConfiguration` starts `postgres:17` and connects the application to it
+CI (GitHub Actions) runs all levels on every push. The `@SpringBootTest` classes import three test
+configurations (`KafkaOutageTest` leaves out Kafka and points the producer at an unreachable broker): `TestcontainersConfiguration` starts `postgres:17` and connects the application to it
 (`@ServiceConnection`; Flyway creates the schema exactly as in production), `PolicyCoreMockConfiguration`
 starts WireMock with the PolicyCore mappings, `KafkaTestConfiguration` starts `apache/kafka:4.4.0`.
 
