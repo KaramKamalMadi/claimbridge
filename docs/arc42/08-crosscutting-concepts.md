@@ -167,6 +167,13 @@ and `linger-ms: 0`, see [ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-
 
 Override example: `CLAIMBRIDGE_ROUTING_REVIEWAMOUNTLIMIT=5000` (dots become `_`, dashes are dropped).
 
+The four `claimbridge.*` records are `@Validated` (Bean Validation): a missing or invalid value stops the
+startup with a message that names the field, the rejected value and the rule, for example
+`Field error in object 'claimbridge.policycore' on field 'retries': rejected value [-1]`. Without this,
+`retries: -1` would make Camel retry forever, `duplicate-check.retry-delay: 0s` would divide by zero at
+startup, and a missing `review-amount-limit` would only fail at the first claim
+(`ConfigurationValidationTest`).
+
 ## 8.5 Testing
 
 | Level | Tool | What |
