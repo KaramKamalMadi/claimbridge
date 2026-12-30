@@ -18,7 +18,7 @@ retention from ADR 0003, but back the EIP with our own repository `ReceivedClaim
 `received_claim (delivery_key, claim_id, received_at, confirmed)`, created by Flyway. One row means
 "a claim with this delivery key has been received, under this claim ID, and is finished or still in progress".
 
-- A key is stored **unconfirmed** with `insert … on conflict (key) do …`, so of two deliveries that see the
+- A key is stored **unconfirmed** with `insert … on conflict (delivery_key) do …`, so of two deliveries that see the
   same claim at the same moment exactly one wins. The winner is the key's **owner** (exchange property
   with its claim ID).
 - The key is **confirmed** when the claim has passed the publisher (`completionEager`); only then is it a

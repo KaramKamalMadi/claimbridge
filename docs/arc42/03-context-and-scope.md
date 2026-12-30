@@ -6,7 +6,7 @@
 
 | Neighbour | Input to claimbridge | Output from claimbridge |
 |-----------|----------------------|-------------------------|
-| Partner system | One claim per request (JSON) | Receipt with claim ID, or validation errors (HTTP 400) |
+| Partner system | One claim per request (JSON) | Receipt with claim ID (`202`, `200` for a resend), or the rejection reasons (`400`); `409` or `503` with `Retry-After` when the claim cannot be finished yet |
 | Insurance broker | CSV file with many claims | Per-file summary (rows read, accepted, review, rejected, duplicate, dead-lettered), stored in `batch_summary`; sending it to the broker is out of scope |
 | PolicyCore | Policy data: holder, status, coverage period, product | Policy lookup by policy number |
 | Kafka → Claims handling system | – | `claims.accepted` |
@@ -21,12 +21,12 @@ authentication of partners (handled by an API gateway in front of claimbridge).
 
 | Channel | Protocol / format | Notes |
 |---------|-------------------|-------|
-| Partner → claimbridge | HTTPS, REST, JSON, OpenAPI 3 | `POST /claims`, optional `X-Correlation-Id` header; OpenAPI document at `/api-doc`; example below |
+| Partner → claimbridge | HTTP (HTTPS in production, terminated in front of the service), REST, JSON, OpenAPI 3 | `POST /claims`, optional `X-Correlation-Id` header; OpenAPI document at `/api-doc`; example below |
 | Broker → claimbridge | CSV (UTF-8, `;` separator, header row) in an inbox folder | Processed files move to `.done`, broken files to `.error` |
-| claimbridge → PolicyCore | SOAP 1.1 over HTTPS, WSDL-first ([`policycore.wsdl`](../../src/main/resources/wsdl/policycore.wsdl)) | Operation `GetPolicy(policyNumber)` returns holder, product, status and coverage period; fault `PolicyNotFound`. Simulated by WireMock ([`wiremock/policycore`](../../wiremock/policycore/README.md)) |
+| claimbridge → PolicyCore | SOAP 1.1 over HTTP (HTTPS in production), WSDL-first ([`policycore.wsdl`](../../src/main/resources/wsdl/policycore.wsdl)) | Operation `GetPolicy(policyNumber)` returns holder, product, status and coverage period; fault `PolicyNotFound`. Simulated by WireMock ([`wiremock/policycore`](../../wiremock/policycore/README.md)) |
 | claimbridge → Kafka | Kafka protocol, JSON values, key = claim ID | At-least-once delivery, consumers must be idempotent |
 | Consumers → Kafka | Kafka protocol | Downstream systems poll their topics; claimbridge does not call them |
-| claimbridge → PostgreSQL | JDBC | Received claims (duplicate check), audit, summaries |
+| claimbridge → PostgreSQL | JDBC | Received claims (duplicate check), audit, batch summaries, dead letters |
 | Monitoring → claimbridge | HTTP pull (scrape), Spring Boot Actuator, Prometheus format | Prometheus calls `/actuator/prometheus`; `/actuator/health` for liveness and readiness |
 
 ### Partner API example

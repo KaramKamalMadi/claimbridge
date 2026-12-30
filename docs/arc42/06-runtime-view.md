@@ -12,6 +12,7 @@ sequenceDiagram
     participant E as Policy enrichment
     participant PC as PolicyCore
     participant CR as Claim router
+    participant PU as Event publisher
     participant K as Kafka
     P->>R: POST /claims (JSON)
     R->>V: Claim (canonical)
@@ -21,11 +22,16 @@ sequenceDiagram
     E->>PC: GetPolicy(policyNumber)
     PC-->>E: policy active, coverage period
     E->>CR: enriched claim
-    CR->>K: claims.accepted (amount <= 2,000 EUR)
+    CR->>PU: claim, decision accepted (amount <= 2,000 EUR)
+    PU->>K: claims.accepted, key = claim ID
+    K-->>PU: acknowledged
+    PU-->>D: published
+    D->>D: confirm key
     R-->>P: 202 Accepted, claimId
 ```
 
-The partner gets `202 Accepted` with the claim ID; the outcome arrives as an event.
+The partner gets `202 Accepted` with the claim ID once the event is on Kafka; consumers get the outcome as an
+event. After the send, a Wire Tap writes the claim to the audit table on its own thread.
 
 ## 6.2 Broker file with a bad row
 
@@ -44,7 +50,7 @@ sequenceDiagram
         B->>V: Claim
         alt valid
             V->>P: continues as in 6.1, router sends claim with outcome
-        else invalid (e.g. amount missing, row 7)
+        else invalid (e.g. amount missing, row 2)
             V->>P: claim as rejected (reason MISSING_AMOUNT)
         end
         P->>K: claims.accepted / claims.review / claims.rejected
@@ -80,22 +86,26 @@ sequenceDiagram
     autonumber
     participant E as Policy enrichment
     participant CB as Circuit breaker
+    participant PCALL as policy-call
     participant PC as PolicyCore
     participant CR as Claim router
-    participant K as Kafka
+    participant PU as Event publisher
     E->>CB: GetPolicy
-    CB->>PC: call (timeout 3 s)
-    PC--xCB: timeout
-    CB->>PC: retry 2x with backoff
-    PC--xCB: timeout
+    CB->>PCALL: one breaker call
+    PCALL->>PC: call (timeout 3 s)
+    PC--xPCALL: timeout
+    PCALL->>PC: retry 2x with backoff (500 ms, 1 s)
+    PC--xPCALL: timeout
+    PCALL--xCB: failed after retries
     CB-->>E: fallback: policy unavailable
     E->>CR: claim with POLICY_CHECK_PENDING
-    CR->>K: claims.review
+    CR->>PU: claim, decision review
+    PU->>PU: send to claims.review
     Note over CB: after repeated failures the breaker opens:<br/>calls fail fast for 30 s, claims go straight to review<br/>then one trial call decides whether it closes again
 ```
 
 A `PolicyNotFound` fault is an answer, not a failure: the claim is rejected (`UNKNOWN_POLICY`) and the
-breaker does not count it. A claim sent to review because of PolicyCore keeps its other review reasons
+breaker counts the call as a success, not a failure. A claim sent to review because of PolicyCore keeps its other review reasons
 (e.g. `[POLICY_CHECK_PENDING, AMOUNT_ABOVE_LIMIT]`). A broker file is no longer stopped by an outage: its
 rows go to review and the file moves to `.done`.
 

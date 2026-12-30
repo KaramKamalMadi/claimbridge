@@ -20,7 +20,7 @@ checks claims differently. claimbridge puts one integration layer in between.
 | F6 | Enrich every claim with policy data (holder, coverage, status) from PolicyCore over SOAP. |
 | F7 | Decide the outcome: **accepted** (automatic settlement), **review** (manual check) or **rejected**. |
 | F8 | Publish the outcome as an event to Kafka (`claims.accepted`, `claims.review`, `claims.rejected`). |
-| F9 | Keep an audit trail of every claim and its outcome. |
+| F9 | Keep an audit trail of every published claim and its outcome. |
 | F10 | Write one summary per broker file (rows read, accepted, review, rejected, duplicate, dead-lettered), based on the final outcome of every row. |
 
 Routing rules (F7):
@@ -53,6 +53,6 @@ Details and scenarios: [section 10](10-quality-requirements.md).
 | Operations | Health, metrics and clear failure signals; easy to restart. |
 | Developers | Each route understandable and testable on its own. |
 | Auditors / compliance | Complete audit trail per claim. |
-| Recruiters and reviewers of this repository | Clear documentation, runnable with one command. |
+| Recruiters and reviewers of this repository | Clear documentation, runnable with Docker Compose and Gradle. |
 
 This is a portfolio project. The insurer, the partners and PolicyCore are fictional; no real data is used.

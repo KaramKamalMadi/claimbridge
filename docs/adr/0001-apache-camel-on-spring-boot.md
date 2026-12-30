@@ -25,6 +25,6 @@ beans; business logic (mapping, validation, rules) stays in plain Spring beans t
 
 ## Consequences
 
-- The whole flow is visible as routes named after EIPs; tests can replace endpoints with mocks.
+- The whole flow is visible as routes named after its steps and built from EIPs; tests can add mocks to routes.
 - Camel releases decide which Spring Boot versions are usable (see risk 2 in arc42 section 11).
 - The team must know Camel's exchange model and error handling.

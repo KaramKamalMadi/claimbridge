@@ -15,9 +15,9 @@ workspace "claimbridge" "Insurance claims integration hub" {
                 restIntake = component "REST intake route" "POST /claims, maps partner JSON to the canonical claim." "Camel REST DSL"
                 fileIntake = component "Batch intake route" "Reads broker CSV files, splits them into rows, maps rows to the canonical claim." "Camel file, CSV, Splitter"
                 validation = component "Validation" "Checks mandatory fields and value ranges." "Spring bean"
-                dedup = component "Duplicate check" "Stops claims already received from the same source; reports duplicate batch rows." "Camel Idempotent Consumer"
+                dedup = component "Duplicate check" "Stops claims already received from the same source; marks duplicates with the first claim ID." "Camel Idempotent Consumer"
                 enrichment = component "Policy enrichment" "Looks up the policy in PolicyCore, with retry and circuit breaker." "Camel CXF, Resilience4j"
-                router = component "Claim router" "Decides accepted, review or rejected." "Camel Content-Based Router"
+                router = component "Claim router" "Decides accepted, review or rejected." "Spring bean"
                 publisher = component "Event publisher" "Publishes the claim to the topic of its outcome (accepted, review, rejected)." "Camel Kafka"
                 audit = component "Audit" "Records every published claim and its outcome." "Camel Wire Tap"
                 batchSummary = component "Batch summary" "Counts the final outcome of every row as the Splitter finishes it; writes the counts per file." "Camel Splitter aggregation strategy"
@@ -28,7 +28,7 @@ workspace "claimbridge" "Insurance claims integration hub" {
 
         kafka = softwareSystem "Kafka" "Event backbone of the insurer. Topics claims.accepted, claims.review, claims.rejected." "External,Queue"
 
-        partner -> claimbridge.app.restIntake "Reports claims" "JSON/HTTPS"
+        partner -> claimbridge.app.restIntake "Reports claims" "JSON/HTTP (HTTPS in production)"
         broker -> claimbridge.inbox "Uploads CSV files" "SFTP"
         claimbridge.app.fileIntake -> claimbridge.inbox "Polls and moves processed files" "File"
         claimbridge.app.restIntake -> claimbridge.app.validation "Sends canonical claim"
@@ -36,10 +36,12 @@ workspace "claimbridge" "Insurance claims integration hub" {
         claimbridge.app.validation -> claimbridge.app.dedup "Sends valid claim"
         claimbridge.app.dedup -> claimbridge.db "Stores and checks keys" "JDBC"
         claimbridge.app.dedup -> claimbridge.app.enrichment "Sends new claim"
-        claimbridge.app.enrichment -> policyCore "Looks up policy" "SOAP 1.1/HTTPS"
+        claimbridge.app.enrichment -> policyCore "Looks up policy" "SOAP 1.1/HTTP (HTTPS in production)"
         claimbridge.app.enrichment -> claimbridge.app.router "Sends enriched claim"
         claimbridge.app.router -> claimbridge.app.publisher "Sends claim with outcome (accepted, review, rejected)"
         claimbridge.app.validation -> claimbridge.app.publisher "Sends invalid claim as rejected"
+        claimbridge.app.enrichment -> claimbridge.app.publisher "Sends claim with unknown policy as rejected"
+        claimbridge.app.publisher -> claimbridge.db "Writes dead letters (broker rows)" "JDBC"
         claimbridge.app.audit -> claimbridge.db "Writes audit entry" "JDBC"
         claimbridge.app.publisher -> claimbridge.app.audit "Copies claim and outcome" "Wire Tap"
         claimbridge.app.fileIntake -> claimbridge.app.batchSummary "Hands over every finished row"
@@ -50,21 +52,23 @@ workspace "claimbridge" "Insurance claims integration hub" {
         monitoring -> claimbridge.app "Scrapes metrics and health (pull)" "HTTP GET /actuator/prometheus"
 
         deploymentEnvironment "Local" {
-            deploymentNode "Developer machine" "" "Docker Compose" {
-                deploymentNode "claimbridge" "" "Docker container, eclipse-temurin:21-jre" {
+            deploymentNode "Developer machine" "" "Linux / WSL2" {
+                deploymentNode "JVM" "" "Java 21, ./gradlew bootRun or java -jar (container image planned)" {
                     containerInstance claimbridge.app
                 }
-                deploymentNode "postgres" "" "Docker container, postgres:17" {
-                    containerInstance claimbridge.db
-                }
-                deploymentNode "inbox volume" "" "Docker volume" {
+                deploymentNode "data/inbox" "" "Local folder" {
                     containerInstance claimbridge.inbox
                 }
-                deploymentNode "kafka" "" "Docker container, apache/kafka:4.4 (KRaft)" {
-                    softwareSystemInstance kafka
-                }
-                deploymentNode "policycore-mock" "" "Docker container, WireMock" {
-                    softwareSystemInstance policyCore
+                deploymentNode "Docker Compose" "" "compose.yaml" {
+                    deploymentNode "postgres" "" "Docker container, postgres:17" {
+                        containerInstance claimbridge.db
+                    }
+                    deploymentNode "kafka" "" "Docker container, apache/kafka:4.4 (KRaft)" {
+                        softwareSystemInstance kafka
+                    }
+                    deploymentNode "policycore-mock" "" "Docker container, WireMock" {
+                        softwareSystemInstance policyCore
+                    }
                 }
             }
         }

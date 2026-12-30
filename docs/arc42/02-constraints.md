@@ -11,7 +11,7 @@ architecture decisions ([ADR 0005](../adr/0005-technology-stack-and-versions.md)
 | Brokers deliver claims as CSV files in a fixed layout (UTF-8, `;` separator, header row) | Format set by the brokers' systems; claimbridge must accept it as is. |
 | Outcomes are published to Apache Kafka | Kafka is the insurer's existing event backbone; downstream systems already consume from it. |
 | Only open-source dependencies | Public repository, no licence costs. |
-| Runs completely with Docker Compose | Anyone can try it without a cloud account. |
+| Infrastructure runs with Docker Compose, the service with Gradle (container image planned) | Anyone can try it without a cloud account. |
 
 ## 2.2 Organisational constraints
 

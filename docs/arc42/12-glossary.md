@@ -14,5 +14,5 @@
 | Route | A Camel flow from one endpoint through processing steps to other endpoints. |
 | Idempotent consumer | Pattern that processes a message only once, using a stored key. |
 | Aggregator | Pattern that collects related messages and combines them into one. Here the Splitter's own aggregation strategy combines the row outcomes of one file into the batch summary (Composed Message Processor). |
-| Dead Letter Channel | Where messages go that could not be processed after retries. |
+| Dead Letter Channel | Where messages go that could not be processed after retries. Here: the table `dead_letter` for broker rows whose event could not be published to Kafka. |
 | Correlation ID | ID that links all logs, events and audit entries of one claim. |
