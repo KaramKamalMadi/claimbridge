@@ -9,6 +9,9 @@ spring:
 camel:
   main:
     name: claimbridge
+  mdc:
+    enabled: true
+    custom-exchange-headers: X-Correlation-Id
   component:
     kafka:
       brokers: localhost:9092
@@ -24,7 +27,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
 
 claimbridge:
   intake:
@@ -50,3 +53,7 @@ claimbridge:
   routing:
     review-amount-limit: 2000
     max-reporting-delay: 30d
+
+logging:
+  pattern:
+    correlation: "[%X{X-Correlation-Id:-}] "

@@ -61,6 +61,9 @@ dependencies {
     implementation("org.apache.camel.springboot:camel-cxf-soap-starter")
     implementation("org.apache.camel.springboot:camel-resilience4j-starter")
     implementation("org.apache.camel.springboot:camel-kafka-starter")
+    implementation("org.apache.camel.springboot:camel-micrometer-starter")
+    implementation("org.apache.camel.springboot:camel-mdc-starter")
+    runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
     cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-frontend-jaxws:$cxfVersion")
     cxfCodegen("org.apache.cxf:cxf-tools-wsdlto-databinding-jaxb:$cxfVersion")

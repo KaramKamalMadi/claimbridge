@@ -102,8 +102,13 @@ the right status nor retry.
 - Every claim gets a correlation ID: the partner's `X-Correlation-Id` header if given and not blank, otherwise the `claimId`.
 - Other request headers are dropped at intake, so they neither come back in the response nor travel with the claim.
   The REST response returns it in the `X-Correlation-Id` header and in the receipt body.
-- The ID travels as a Camel header, is written to the logging MDC, sent as Kafka header and stored in the audit table.
-- Logs are structured (JSON) so one ID finds every line of one claim.
+- The ID travels as a Camel header, is sent as Kafka header and stored in the audit table.
+- `camel-mdc` (`camel.mdc.custom-exchange-headers: X-Correlation-Id`) puts it into the logging MDC for every
+  log line written while Camel routes the claim, also on other threads (Kafka callback, Wire Tap). The
+  default log pattern shows it in brackets: `… [task-1] [corr-123] claim-publisher : Claim … ACCEPTED`.
+- With the profile `json-logs` the console writes JSON (Spring Boot structured logging, ECS format) with the
+  ID as field `X-Correlation-Id`, so a log platform finds every line of one claim. Lines outside a route
+  (startup, Spring, the Kafka client) have no correlation ID.
 
 The audit trail (`claim_audit`) answers "where is claim X and why?" (scenario T1) with one query:
 
@@ -166,8 +171,14 @@ starts WireMock with the PolicyCore mappings, `KafkaTestConfiguration` starts `a
 
 ## 8.6 Observability
 
-Spring Boot Actuator health (including Camel route status), Micrometer metrics for every route
-(exchanges, failures, processing time) in Prometheus format.
+Spring Boot Actuator health (including Camel route status), Micrometer metrics in Prometheus format at
+`/actuator/prometheus`:
+
+| Metric | Source | Shows |
+|--------|--------|-------|
+| `camel_exchanges_total`, `camel_exchanges_failed_total`, `camel_exchanges_*_seconds` per `routeId` | `camel-micrometer` route policy | Throughput, errors and processing time per route |
+| `claimbridge_claims_published_total{decision}` | publisher | Published claims per decision (accepted, review, rejected) |
+| `jvm_*`, `hikaricp_*` | Spring Boot | Memory, threads, database connection pool |
 
 Metrics are **pulled**: Prometheus scrapes `/actuator/prometheus` every 15–30 s. claimbridge needs no
 address or credentials of the monitoring system, and a failed scrape is itself an alert signal.

@@ -2,6 +2,7 @@ package com.claimbridge.outcome;
 
 import com.claimbridge.claim.Claim;
 import com.claimbridge.support.CorrelationId;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.AggregationStrategies;
@@ -21,10 +22,12 @@ public class ClaimPublisherRoutes extends RouteBuilder {
 
     private final EventProperties events;
     private final DeadLetterRepository deadLetters;
+    private final MeterRegistry meters;
 
-    public ClaimPublisherRoutes(EventProperties events, DeadLetterRepository deadLetters) {
+    public ClaimPublisherRoutes(EventProperties events, DeadLetterRepository deadLetters, MeterRegistry meters) {
         this.events = events;
         this.deadLetters = deadLetters;
+        this.meters = meters;
     }
 
     @Override
@@ -36,6 +39,7 @@ public class ClaimPublisherRoutes extends RouteBuilder {
                 .doCatch(KafkaException.class)
                     .process(ClaimPublisherRoutes::notPublished)
                 .end()
+                .process(this::countPublished)
                 .wireTap("direct:audit")
                 .log("Claim ${body.claimId} ${body.outcome.decision} ${body.outcome.reasons}");
 
@@ -56,6 +60,11 @@ public class ClaimPublisherRoutes extends RouteBuilder {
                 .setBody(exchangeProperty(CLAIM))
                 .setProperty(DEAD_LETTERED, constant(true))
                 .log(LoggingLevel.WARN, "Claim ${body.claimId} stored as dead letter: ${exception.message}");
+    }
+
+    private void countPublished(Exchange exchange) {
+        meters.counter("claimbridge.claims.published",
+                "decision", exchange.getMessage().getBody(Claim.class).outcome().decision().name()).increment();
     }
 
     private static void notPublished(Exchange exchange) {
