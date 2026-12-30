@@ -1,7 +1,7 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 import com.claimbridge.claim.Policy;
-import com.claimbridge.policy.soap.PolicyNotFoundFault;
+import com.claimbridge.policycore.soap.PolicyNotFoundFault;
 import org.apache.camel.Exchange;
 import org.apache.camel.LoggingLevel;
 import org.apache.camel.builder.RouteBuilder;

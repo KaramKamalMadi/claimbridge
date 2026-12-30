@@ -48,7 +48,7 @@ com.claimbridge
 ├── intake.rest  REST routes, partner DTO and mapper
 ├── intake.batch file route, CSV mapping, batch summary
 ├── duplicate    duplicate check and its key repository
-├── policy       PolicyCore client and enrichment
+├── policycore   adapter to PolicyCore: SOAP client, enrichment, circuit breaker
 ├── outcome      event publishing and audit
 └── support      correlation ID, clock
 ```

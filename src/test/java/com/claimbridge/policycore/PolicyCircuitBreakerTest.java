@@ -1,4 +1,4 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

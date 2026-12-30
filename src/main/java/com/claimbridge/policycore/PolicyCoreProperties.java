@@ -1,4 +1,4 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

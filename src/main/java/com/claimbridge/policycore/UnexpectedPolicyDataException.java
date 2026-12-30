@@ -1,4 +1,4 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 public class UnexpectedPolicyDataException extends RuntimeException {
 

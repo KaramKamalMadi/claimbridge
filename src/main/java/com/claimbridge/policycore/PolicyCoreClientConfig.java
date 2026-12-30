@@ -1,6 +1,6 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
-import com.claimbridge.policy.soap.PolicyPort;
+import com.claimbridge.policycore.soap.PolicyPort;
 import org.apache.camel.component.cxf.common.DataFormat;
 import org.apache.camel.component.cxf.jaxws.CxfConfigurer;
 import org.apache.camel.component.cxf.jaxws.CxfEndpoint;

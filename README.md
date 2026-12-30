@@ -18,8 +18,8 @@ it, stops duplicates, enriches it with policy data from a legacy SOAP system and
 | Broker files: Splitter, per-file summary from the Splitter's aggregation strategy | `intake.batch.BatchIntakeRoutes`, `OutcomeCountStrategy` |
 | Business rules as plain Java with reason codes | `claim.ClaimValidator`, `claim.ClaimRouter` |
 | Duplicate check that keeps the first claim ID and survives crashes (Idempotent Consumer) | `duplicate.DuplicateCheckRoutes`, `ReceivedClaimRepository` |
-| WSDL-first SOAP client, Content Enricher | `policy.PolicyEnrichmentRoutes`, code generated from `src/main/resources/wsdl/policycore.wsdl` |
-| Timeout, retry, circuit breaker with review as fallback | `policy.PolicyEnrichmentRoutes` (Resilience4j) |
+| WSDL-first SOAP client, Content Enricher | `policycore.PolicyEnrichmentRoutes`, code generated from `src/main/resources/wsdl/policycore.wsdl` |
+| Timeout, retry, circuit breaker with review as fallback | `policycore.PolicyEnrichmentRoutes` (Resilience4j) |
 | Events on Kafka, Dead Letter Channel, Wire Tap to an audit table | `outcome.ClaimPublisherRoutes`, `outcome.AuditRoutes` |
 | Metrics and the correlation ID in the logs | `application.yml` (`camel.mdc`, Actuator, Prometheus) |
 
@@ -99,7 +99,7 @@ src/main/java/com/claimbridge
 ├── intake.rest    REST intake, partner JSON
 ├── intake.batch   broker CSV files, batch summary
 ├── duplicate      duplicate check and its repository
-├── policy         PolicyCore SOAP client, enrichment, circuit breaker
+├── policycore     adapter to PolicyCore: SOAP client, enrichment, circuit breaker
 ├── outcome        Kafka publishing, dead letters, audit
 └── support        correlation ID, clock
 src/main/resources  application.yml, Flyway migrations V1–V6, policycore.wsdl

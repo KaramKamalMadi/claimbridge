@@ -29,7 +29,7 @@ val wsdl2java = tasks.register<JavaExec>("wsdl2java") {
     classpath = cxfCodegen
     mainClass = "org.apache.cxf.tools.wsdlto.WSDLToJava"
     args("-d", generatedSoapSources.get().asFile.path,
-        "-p", "com.claimbridge.policy.soap",
+        "-p", "com.claimbridge.policycore.soap",
         "-wsdlLocation", "classpath:wsdl/policycore.wsdl",
         "-suppress-generated-date",
         wsdl.asFile.path)

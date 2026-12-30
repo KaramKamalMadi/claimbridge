@@ -1,4 +1,4 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 import com.claimbridge.claim.Policy;
 

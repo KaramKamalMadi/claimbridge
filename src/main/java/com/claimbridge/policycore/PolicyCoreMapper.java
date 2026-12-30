@@ -1,4 +1,4 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 import com.claimbridge.claim.Policy;
 import com.claimbridge.claim.PolicyStatus;
@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PolicyCoreMapper {
 
-    public Policy toPolicy(com.claimbridge.policy.soap.Policy soap) {
+    public Policy toPolicy(com.claimbridge.policycore.soap.Policy soap) {
         if (soap.getStatus() == null) {
             throw new UnexpectedPolicyDataException(soap.getPolicyNumber(), "status");
         }

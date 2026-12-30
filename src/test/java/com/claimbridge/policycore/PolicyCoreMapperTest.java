@@ -1,4 +1,4 @@
-package com.claimbridge.policy;
+package com.claimbridge.policycore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,7 +16,7 @@ class PolicyCoreMapperTest {
 
     @Test
     void mapsAllFields() {
-        com.claimbridge.policy.soap.Policy soap = soapPolicy(com.claimbridge.policy.soap.PolicyStatus.CANCELLED, "2025-12-31");
+        com.claimbridge.policycore.soap.Policy soap = soapPolicy(com.claimbridge.policycore.soap.PolicyStatus.CANCELLED, "2025-12-31");
 
         assertThat(mapper.toPolicy(soap)).isEqualTo(new Policy("POL-12345678", "Erika Mustermann", "Hausrat",
                 PolicyStatus.CANCELLED, LocalDate.of(2020, 1, 1), LocalDate.of(2025, 12, 31)));
@@ -24,7 +24,7 @@ class PolicyCoreMapperTest {
 
     @Test
     void openEndedCoverageHasNoEndDate() {
-        Policy policy = mapper.toPolicy(soapPolicy(com.claimbridge.policy.soap.PolicyStatus.ACTIVE, null));
+        Policy policy = mapper.toPolicy(soapPolicy(com.claimbridge.policycore.soap.PolicyStatus.ACTIVE, null));
 
         assertThat(policy.status()).isEqualTo(PolicyStatus.ACTIVE);
         assertThat(policy.coverageEnd()).isNull();
@@ -39,7 +39,7 @@ class PolicyCoreMapperTest {
 
     @Test
     void missingCoverageStartIsRejectedAsUnexpectedData() {
-        var soap = soapPolicy(com.claimbridge.policy.soap.PolicyStatus.ACTIVE, null);
+        var soap = soapPolicy(com.claimbridge.policycore.soap.PolicyStatus.ACTIVE, null);
         soap.setCoverageStart(null);
 
         assertThatThrownBy(() -> mapper.toPolicy(soap))
@@ -47,8 +47,8 @@ class PolicyCoreMapperTest {
                 .hasMessageContaining("coverageStart");
     }
 
-    private static com.claimbridge.policy.soap.Policy soapPolicy(com.claimbridge.policy.soap.PolicyStatus status, String end) {
-        var soap = new com.claimbridge.policy.soap.Policy();
+    private static com.claimbridge.policycore.soap.Policy soapPolicy(com.claimbridge.policycore.soap.PolicyStatus status, String end) {
+        var soap = new com.claimbridge.policycore.soap.Policy();
         soap.setPolicyNumber("POL-12345678");
         soap.setHolderName("Erika Mustermann");
         soap.setProduct("Hausrat");
