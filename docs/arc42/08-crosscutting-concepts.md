@@ -110,8 +110,9 @@ the right status nor retry.
   `… [task-1] [corr-123] claim-publisher : Claim … ACCEPTED`. A test checks that the lines of broker rows
   never carry another claim's ID; for that the Kafka send is synchronous, since camel-mdc does not clean up
   reliably when routing continues on another thread.
-- Lines that belong to no single claim (startup, reading a file, the file's summary, the Kafka client) have
-  no correlation ID (`[]`). If the audit write fails, its error line names the claim ID.
+- Lines that belong to no single claim (startup, reading a file, the file's summary) have no correlation
+  ID (`[]`). Library lines written while a claim is routed carry that claim's ID, e.g. the Kafka client's
+  configuration dump when the first claim creates the producer. If the audit write fails, its error line names the claim ID.
 - With the profile `json-logs` the console writes JSON (Spring Boot structured logging, ECS format) with the
   ID as field `X-Correlation-Id`, so a log platform can search the lines of one claim.
 

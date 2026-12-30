@@ -1,0 +1,6 @@
+broker_ref;policy_no;loss_date;loss_type;amount_eur;description
+B-100;POL-12345678;20.12.2026;Leitungswasser;1.250,50;Rohrbruch in der Küche
+B-101;POL-87654321;21.12.2026;Sturm;3.900,00;Dach abgedeckt
+B-102;POL-00000000;22.12.2026;Glas;120,00;Fenster gesprungen
+B-103;POL-12345678;23.12.2026;Feuer;;Betrag fehlt
+B-104;POL-00000503;24.12.2026;Glas;99,00;PolicyCore antwortet nicht
