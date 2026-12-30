@@ -2,6 +2,7 @@ package com.claimbridge.intake.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.AuditTrail;
 import com.claimbridge.ClaimEvents;
 import com.claimbridge.KafkaTestConfiguration;
 import com.claimbridge.PolicyCoreMockConfiguration;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.apache.camel.CamelContext;
 import org.apache.camel.EndpointInject;
@@ -339,6 +341,29 @@ class PartnerIntakeRouteTest {
         assertThat(ClaimEvents.header(event, "X-Correlation-Id")).isEqualTo("corr-kafka");
         assertThat(response.getHeaders().headerNames()).noneMatch(name -> name.toLowerCase().startsWith("kafka"));
         assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
+    }
+
+    @Test
+    void publishedClaimIsInTheAuditTrailUnderItsCorrelationId() throws Exception {
+        ResponseEntity<ClaimReceipt> response = post(validClaim(), "corr-audit-1", ClaimReceipt.class);
+
+        List<Map<String, Object>> entries = AuditTrail.awaitEntries(jdbc, "correlation_id", "corr-audit-1");
+        assertThat(entries).singleElement().satisfies(entry -> {
+            assertThat(entry).containsEntry("claim_id", response.getBody().claimId()).containsEntry("decision", "ACCEPTED")
+                    .containsEntry("source", "PARTNER_API").containsEntry("reasons", "");
+            assertThat(entry.get("claim").toString()).contains("Erika Mustermann").contains("reportedAt");
+        });
+    }
+
+    @Test
+    void duplicateIsNotAuditedAgain() throws Exception {
+        String reference = newReference();
+        String claim = validClaim(reference);
+
+        post(claim, null, ClaimReceipt.class);
+        assertThat(post(claim, null, ClaimReceipt.class).getStatusCode().value()).isEqualTo(200);
+
+        assertThat(AuditTrail.awaitEntries(jdbc, "external_reference", reference)).hasSize(1);
     }
 
     @Test

@@ -36,6 +36,7 @@ public class ClaimPublisherRoutes extends RouteBuilder {
                 .doCatch(KafkaException.class)
                     .process(ClaimPublisherRoutes::notPublished)
                 .end()
+                .wireTap("direct:audit")
                 .log("Claim ${body.claimId} ${body.outcome.decision} ${body.outcome.reasons}");
 
         from("direct:claim-event").routeId("claim-event")

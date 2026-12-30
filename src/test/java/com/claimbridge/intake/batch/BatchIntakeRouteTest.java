@@ -2,6 +2,7 @@ package com.claimbridge.intake.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.claimbridge.AuditTrail;
 import com.claimbridge.KafkaTestConfiguration;
 import com.claimbridge.PolicyCoreMockConfiguration;
 import com.claimbridge.TestcontainersConfiguration;
@@ -127,6 +128,9 @@ class BatchIntakeRouteTest {
         awaitFile(INBOX.resolve(".done/bad-row.csv"));
         assertThat(summaryOf("bad-row.csv")).containsEntry("rows_read", 3).containsEntry("accepted", 2)
                 .containsEntry("rejected", 1);
+        assertThat(AuditTrail.awaitEntries(jdbc, "external_reference", "B-4")).singleElement()
+                .satisfies(entry -> assertThat(entry).containsEntry("decision", "REJECTED")
+                        .containsEntry("reasons", "MISSING_AMOUNT").containsEntry("source", "BROKER_FILE"));
     }
 
     @Test

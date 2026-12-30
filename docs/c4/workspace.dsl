@@ -19,7 +19,7 @@ workspace "claimbridge" "Insurance claims integration hub" {
                 enrichment = component "Policy enrichment" "Looks up the policy in PolicyCore, with retry and circuit breaker." "Camel CXF, Resilience4j"
                 router = component "Claim router" "Decides accepted, review or rejected." "Camel Content-Based Router"
                 publisher = component "Event publisher" "Publishes the claim to the topic of its outcome (accepted, review, rejected)." "Camel Kafka"
-                audit = component "Audit" "Records every claim and outcome." "Camel Wire Tap"
+                audit = component "Audit" "Records every published claim and its outcome." "Camel Wire Tap"
                 batchSummary = component "Batch summary" "Counts the final outcome of every row as the Splitter finishes it; writes the counts per file." "Camel Splitter aggregation strategy"
             }
             db = container "claimbridge database" "Duplicate-check keys, dead letters, audit trail, batch summaries." "PostgreSQL" "Database"

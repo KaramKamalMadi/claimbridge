@@ -78,8 +78,9 @@ intake    │                                 ├─► validation ─► duplic
 | Processing | `policy-call` | `direct:policy-call` | SOAP call `cxf:bean:policyCore` (POJO mode, generated client, 3 s timeout), `PolicyCoreMapper` to the canonical `Policy`; technical errors are retried 2× with exponential backoff; `PolicyNotFound` is an answer and not retried. Returns a `PolicyLookup` (found / not found) | back to the circuit breaker |
 | Processing | `routing` | `direct:routing` | `ClaimRouter`: loss outside the coverage → rejected; amount above limit or late report → review (added to a `POLICY_CHECK_PENDING` from enrichment); else accepted | `claim-publisher` |
 | Housekeeping | `received-claim-cleanup` | timer, hourly | Deletes received claims older than the retention (90 days) | – |
-| Output | `claim-publisher` | `direct:publish` | Single end of the pipeline: sends a copy of the exchange to `claim-event` and waits for the result, so the claim stays the body; logs decision and reasons | `claim-event` |
+| Output | `claim-publisher` | `direct:publish` | Single end of the pipeline: sends a copy of the exchange to `claim-event` and waits for the result, so the claim stays the body; after a successful send a Wire Tap hands a copy to `audit`; logs decision and reasons | `claim-event`, `audit` |
 | Output | `claim-event` | `direct:claim-event` | Marshals the claim to JSON, key = claim ID, only the `X-Correlation-Id` header ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | Kafka `claims.accepted` / `claims.review` / `claims.rejected`; a Kafka failure becomes `EventNotPublishedException` |
+| Output | `audit` | `direct:audit` (Wire Tap, own thread) | Stores the published claim in `claim_audit`: claim ID, correlation ID, source, reference, decision, reasons, the claim as JSON; a failed write is logged and does not affect the claim | – |
 | Output | `dead-letter` | `direct:dead-letter` | Stores a broker row whose event could not be published in the table `dead_letter` (claim ID, correlation ID, topic, the event as JSON, error) | – |
 
 - **Why the REST intake has two routes:** `partner-api` knows HTTP, `partner-intake` only the translation.

@@ -105,6 +105,17 @@ the right status nor retry.
 - The ID travels as a Camel header, is written to the logging MDC, sent as Kafka header and stored in the audit table.
 - Logs are structured (JSON) so one ID finds every line of one claim.
 
+The audit trail (`claim_audit`) answers "where is claim X and why?" (scenario T1) with one query:
+
+```sql
+select published_at, decision, reasons, claim->>'reportedAt' as reported_at, claim->'policy' as policy
+from claim_audit
+where correlation_id = 'corr-123';
+```
+
+It holds every **published** claim. A duplicate is not published again (its first delivery is in the
+audit), a claim that could not be published is in `dead_letter`.
+
 ## 8.4 Configuration
 
 All environment-specific values (URLs, topics, thresholds such as the 2,000 EUR review limit) are
