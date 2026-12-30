@@ -64,3 +64,17 @@ Sub-branch names follow ISO 25010 where one fits (recoverability, fault toleranc
 | C1 | A new partner format (e.g. XML) is added → one new intake route and mapper → no change to validation, enrichment or routing. |
 | E1 | A developer changes a validation or routing rule → runs the rule unit tests (`ClaimValidatorTest`, `ClaimRouterTest`) → feedback in under 60 s without Docker. Route and integration tests need Docker (Testcontainers) and run in CI. |
 | P1 | A 10,000-row broker file → processed on a developer laptop → within 2 minutes. |
+
+## 10.3 Measurements
+
+Measured on 2026-12-30 on a developer laptop (WSL2, 12 cores, 23 GB RAM), the service started from the
+built jar against Docker Compose (PostgreSQL, Kafka, WireMock for PolicyCore).
+
+| Scenario | Setup | Result |
+|----------|-------|--------|
+| P1 | 10,000-row broker file: 9,000 accepted, 800 review (amount above limit), 200 rejected (unknown policy); one PolicyCore call and one Kafka send per row | **93 s** with `linger-ms: 0` (about 9 ms per row): target met. 155 s with Kafka's default 5 ms linger, which led to the setting. Summary: 10,000 read = 9,000 + 800 + 200. |
+| E1 | `./gradlew test --tests '*ClaimValidatorTest' --tests '*ClaimRouterTest' --tests '*PolicyTest' --rerun`, Gradle daemon running, no Docker needed | 23 tests in 1.7 s (0.09 s in the tests themselves): target met. |
+
+The P1 number depends on WireMock answering in about a millisecond; a real PolicyCore that answers in
+100 ms would take about 17 minutes for the same file, since rows are processed one after another
+(risk 13, arc42 11).

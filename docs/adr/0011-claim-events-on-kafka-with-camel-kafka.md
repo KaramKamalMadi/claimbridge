@@ -24,7 +24,8 @@ after publishing, ADR 0009).
   (`acks=all`, idempotent producer). A failed send fails the claim, so the duplicate-check key is released.
   The send is synchronous (`camel.component.kafka.synchronous: true`): the claim stays on its thread instead
   of continuing on the Kafka producer's callback thread, which keeps the correlation ID in the logging MDC
-  correct (arc42 8.3).
+  correct (arc42 8.3). `linger-ms: 0`: with one record per send there is nothing to batch, and the default
+  5 ms linger only delayed every claim (10,000 broker rows: 155 s with the default, 93 s without; arc42 10.3).
 - **Retries by the Kafka producer**, not by Camel redelivery: `delivery.timeout.ms` 15 s,
   `max.block.ms` 5 s. A Camel retry would run the whole pipeline again, including the PolicyCore call.
 - The publisher sends a **copy** of the exchange (Content Enricher with "use original"), so the claim stays

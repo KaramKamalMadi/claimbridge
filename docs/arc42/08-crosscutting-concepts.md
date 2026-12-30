@@ -155,7 +155,8 @@ claimbridge:
 ```
 
 The Kafka client is configured under `camel.component.kafka` (`brokers`, default `localhost:9092`, and the
-producer timeouts `max-block-ms` 5 s, `request-timeout-ms` 5 s, `delivery-timeout-ms` 15 s).
+producer timeouts `max-block-ms` 5 s, `request-timeout-ms` 5 s, `delivery-timeout-ms` 15 s; `synchronous: true`
+and `linger-ms: 0`, see [ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)).
 
 Override example: `CLAIMBRIDGE_ROUTING_REVIEW_AMOUNT_LIMIT=5000`.
 

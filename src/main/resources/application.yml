@@ -19,6 +19,7 @@ camel:
       request-timeout-ms: 5000
       delivery-timeout-ms: 15000
       synchronous: true
+      linger-ms: 0
   dataformat:
     jackson:
       module-class-names: com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
