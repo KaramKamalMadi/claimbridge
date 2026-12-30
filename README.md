@@ -73,7 +73,8 @@ Stop everything with Ctrl+C in the `bootRun` terminal and `docker compose stop`.
 ./gradlew test --tests '*ClaimValidatorTest' --tests '*ClaimRouterTest'   # rule tests, no Docker, about 2 s
 ```
 
-- Unit tests for mapping, validation and routing rules run without Spring and Docker.
+- Unit tests for mapping, validation and routing rules run without Spring and Docker; `ArchitectureTest`
+  (ArchUnit) enforces the package dependency rules.
 - Route tests start the whole application against PostgreSQL, Kafka and WireMock in containers
   (Testcontainers), send claims over HTTP or drop files into a temporary inbox, and read the events back from
   Kafka and the tables.

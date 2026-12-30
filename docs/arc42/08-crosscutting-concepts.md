@@ -172,6 +172,7 @@ Override example: `CLAIMBRIDGE_ROUTING_REVIEWAMOUNTLIMIT=5000` (dots become `_`,
 | Level | Tool | What |
 |-------|------|------|
 | Unit | JUnit, AssertJ | Mapping, validation, routing rules; no Spring, no Docker |
+| Architecture | ArchUnit (`ArchitectureTest`) | Package dependency rules from 5.2; no Docker |
 | Route | `@CamelSpringBootTest`, `AdviceWith`, `MockEndpoint` | The pipeline in the running application; a mock at the end of the publisher records every published claim |
 | Integration | Testcontainers (PostgreSQL, Kafka, WireMock) | Whole flow against real infrastructure; tests read the events back from Kafka (`ClaimEvents`) |
 | Contract (compile time) | WSDL in the repository, generated client; `CodegenVersionTest` | The client matches the WSDL; the WireMock answers are written by hand and not checked against the WSDL |

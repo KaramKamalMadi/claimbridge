@@ -53,6 +53,14 @@ com.claimbridge
 └── support      correlation ID, clock
 ```
 
+Dependency rules, enforced by `ArchitectureTest` (ArchUnit) on every build:
+
+- `claim` (the canonical model and its rules) depends on no other package.
+- Nothing outside `intake` depends on an intake channel, and the channels (`intake.rest`, `intake.batch`)
+  do not know each other. A new channel is a new package that maps to `Claim` and calls `direct:validation`.
+- Only `policycore` knows PolicyCore and its generated SOAP classes (anti-corruption layer).
+- The packages have no dependency cycles.
+
 ### Camel routes (current state)
 
 The table above lists the components; these routes implement them, in the order a claim passes through
