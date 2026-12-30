@@ -53,17 +53,20 @@ Sub-branch names follow ISO 25010 where one fits (recoverability, fault toleranc
 
 ## 10.2 Quality scenarios
 
-| ID | Scenario (source → stimulus → response → measure) |
-|----|---------------------------------------------------|
-| R1 | A partner sends the same claim twice within a week → claimbridge publishes one event → exactly one event per `(source, externalReference)`. |
-| R2 | A broker file has 1,000 rows, 3 of them invalid → 997 continue, 3 go to `claims.rejected` → the summary shows 1,000 read and accepted + review + rejected + duplicate + dead-lettered = 1,000; no row is missing. |
-| R3 | claimbridge is restarted in the middle of a file → the file is processed again after restart → no duplicate events (R1) and no lost rows. |
-| S1 | PolicyCore does not answer for 10 minutes → claims keep being accepted at intake and go to review → no claim fails because of PolicyCore; intake latency stays below 5 s. |
-| S2 | PolicyCore is back → the circuit breaker closes again → normal enrichment within 60 s without restart. |
-| T1 | An auditor asks for claim X → one query on the correlation ID → returns intake time, policy data, outcome and reason. |
-| C1 | A new partner format (e.g. XML) is added → one new intake route and mapper → no change to validation, enrichment or routing. |
-| E1 | A developer changes a validation or routing rule → runs the rule unit tests (`ClaimValidatorTest`, `ClaimRouterTest`) → feedback in under 60 s without Docker. Route and integration tests need Docker (Testcontainers) and run in CI. |
-| P1 | A 10,000-row broker file → processed on a developer laptop → within 2 minutes. |
+Each scenario names its evidence: an automated test (class and method), a measurement (10.3) or a manual
+smoke test against Docker Compose with its date. "Not verified" means exactly that.
+
+| ID | Scenario (source → stimulus → response → measure) | Verified by |
+|----|---------------------------------------------------|-------------|
+| R1 | A partner sends the same claim twice within a week → claimbridge publishes one event → exactly one accepted or review event per `(source, externalReference)` in normal operation. A rejected claim releases its key and can be resent corrected; after a crash delivery is at-least-once (risk 1). | `PartnerIntakeRouteTest.sameClaimTwiceGets200WithTheFirstClaimIdAndIsPublishedOnce`, `BatchIntakeRouteTest.resentFilePublishesNothingAgain`, `…sameReferenceFromAnotherChannelIsNoDuplicate`, `PartnerIntakeRouteTest.rejectedClaimCanBeSentAgainOnceFixed` |
+| R2 | A broker file has 1,000 rows, 3 of them invalid → 997 continue, 3 go to `claims.rejected` → the summary shows 1,000 read and accepted + review + rejected + duplicate + dead-lettered = 1,000; no row is missing. Exception: a file that fails technically gets a `FAILED` summary with zero counts (risk 7). | `BatchIntakeRouteTest.badRowIsRejectedAndTheOthersContinue` (3 rows), `OutcomeCountStrategyTest`, `KafkaOutageTest.batchRowsThatCannotBePublishedGoToTheDeadLetterTableAndTheFileToDone`, `BatchIntakeRouteTest.rowThatFailsTechnicallyMovesTheFileToErrorWithOneFailedSummary`; 10,000 rows in the P1 measurement (10.3) |
+| R3 | claimbridge is restarted in the middle of a file → the file is processed again after restart → no duplicate accepted or review events and no lost rows; an unfinished row is taken over after the 2-minute lease with its original claim ID. Rejected and dead-lettered rows are published again (they keep no key). | Lease takeover: `PartnerIntakeRouteTest.claimLeftUnfinishedByACrashIsProcessedWithItsOriginalClaimId`, `BatchIntakeRouteTest.rowStillInProgressIsRetriedUntilTheLeaseHasExpired`. The restart itself: not verified. |
+| S1 | PolicyCore does not answer for 10 minutes → claims keep being accepted at intake and go to review → no claim fails because of PolicyCore. Intake latency stays below 5 s once the breaker is open; the first claims of an outage, and one trial claim every 30 s, take up to about 11 s (3 attempts with 3 s timeouts plus backoff). | `PartnerIntakeRouteTest.policyCoreOutageSendsTheClaimToReview`, `BatchIntakeRouteTest.rowDuringAPolicyCoreOutageGoesToReviewAndTheFileToDone`, `PolicyCircuitBreakerTest.opensAfterRepeatedFailuresAndThenFailsFast`; smoke test 2026-12-29: 40 ms per claim with the breaker open, 10.6 s for a slow answer before it opened. A 10-minute outage: not verified. |
+| S2 | PolicyCore is back → the circuit breaker closes again → normal enrichment within 60 s without restart (after 30 s the next claim is the trial call). | `PolicyCircuitBreakerTest.closesAgainOnceTheOpenDurationHasPassedAndPolicyCoreAnswers` (1 s open duration), `PolicyLookupRouteTest.breakerStaysOpenForTheConfiguredDuration` (30 s configured); smoke test 2026-12-29: accepted again 31 s after the breaker opened. |
+| T1 | An auditor asks for claim X → one query on the correlation ID → returns intake time, policy data, outcome and reason. | `PartnerIntakeRouteTest.publishedClaimIsInTheAuditTrailUnderItsCorrelationId`; smoke test 2026-12-30 with the query in 8.3. |
+| C1 | A new partner format (e.g. XML) is added → one new intake route and mapper → no change to validation, enrichment or routing. | Not verified automatically. The structure supports it: both channels map to `Claim` in their own package and join at `direct:validation` (5.2). An ArchUnit test on package dependencies would make it checkable. |
+| E1 | A developer changes a validation or routing rule → runs the rule unit tests (`ClaimValidatorTest`, `ClaimRouterTest`) → feedback in under 60 s without Docker. Route and integration tests need Docker (Testcontainers) and run in CI. | Measurement 10.3: 1.7 s. |
+| P1 | A 10,000-row broker file → processed on a developer laptop → within 2 minutes. | Measurement 10.3: 93 s against WireMock. |
 
 ## 10.3 Measurements
 
