@@ -45,18 +45,19 @@ public class BatchIntakeRoutes extends RouteBuilder {
         onException(InvalidBatchFileException.class)
                 .logStackTrace(false)
                 .logExhausted(false)
-                .process(exchange -> summaries.failed(exchange.getMessage().getHeader(Exchange.FILE_NAME, String.class),
-                        exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage()))
                 .log(LoggingLevel.WARN, "Broker file ${header.CamelFileName} rejected: ${exception.message}");
 
         from("file:{{claimbridge.intake.inbox}}?antInclude=*.csv&antFilterCaseSensitive=false&charset=UTF-8"
                 + "&move=.done&moveFailed=.error&readLock=changed&readLockCheckInterval=500")
                 .routeId("batch-intake")
+                .onCompletion().onFailureOnly().modeBeforeConsumer()
+                    .process(this::writeFailedSummary)
+                .end()
+                .setProperty(FILE_NAME, header(Exchange.FILE_NAME))
                 .log("Reading broker file ${header.CamelFileName}")
                 .process(BatchIntakeRoutes::stripByteOrderMark)
                 .unmarshal(brokerCsv)
                 .process(BatchIntakeRoutes::checkHeader)
-                .setProperty(FILE_NAME, header(Exchange.FILE_NAME))
                 .split(body(), new OutcomeCountStrategy())
                     .bean(BrokerCsvMapper.class, "toClaim")
                     .process(CorrelationId::apply)
@@ -64,6 +65,12 @@ public class BatchIntakeRoutes extends RouteBuilder {
                 .end()
                 .process(this::writeSummary)
                 .log("Broker file ${exchangeProperty." + FILE_NAME + "} done: ${body}");
+    }
+
+    private void writeFailedSummary(Exchange exchange) {
+        Exception failure = exchange.getException() != null
+                ? exchange.getException() : exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class);
+        summaries.failed(exchange.getProperty(FILE_NAME, String.class), String.valueOf(failure));
     }
 
     private void writeSummary(Exchange exchange) {

@@ -9,7 +9,7 @@ routes every claim and publishes the result as an event to Kafka.
 > Status: in development. Both channels (REST and broker CSV) run through validation, duplicate check,
 > PolicyCore enrichment (SOAP, with timeout, retries and circuit breaker) and routing, and are published to
 > Kafka (`claims.accepted`, `claims.review`, `claims.rejected`), with an audit trail, a summary per broker
-> file, Prometheus metrics and the correlation ID in every log line.
+> file, Prometheus metrics and the correlation ID in the log lines of each claim.
 
 ## Overview
 

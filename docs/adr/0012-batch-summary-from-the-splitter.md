@@ -21,9 +21,10 @@ The batch intake route passes an `AggregationStrategy` to the Splitter
 (`split(body(), new OutcomeCountStrategy())`, pattern: Composed Message Processor). The strategy receives
 every row's final exchange and counts it as duplicate (property `DUPLICATE_OF`), dead-lettered (property
 `DEAD_LETTERED`) or by the claim's decision. After the last row the route writes one row to the table
-`batch_summary` (status `DONE`). A file whose header is wrong gets a summary with status `FAILED` and the
-error. The counts are collected in a fresh exchange, never in a row's exchange: a row handled by
-`onException` would otherwise pass its "handled" state to the file and stop the route after the split.
+`batch_summary` (status `DONE`). Any failure of the file (wrong header, broken CSV syntax, a row failing
+with a technical error) writes a summary with status `FAILED`, zero counts and the error before the file
+moves to `.error` (`onCompletion().onFailureOnly().modeBeforeConsumer()`). The counts are collected in a
+fresh exchange, never in a row's exchange: a row handled by `onException` would otherwise pass its "handled" state to the file and stop the route after the split.
 
 ## Alternatives considered
 
@@ -38,5 +39,9 @@ error. The counts are collected in a fresh exchange, never in a row's exchange: 
 - The summary is written in the same thread right after the last row; it is complete by construction and
   no timeout is needed.
 - If a row fails with an unexpected technical error, the strategy keeps the exception; the file moves to
-  `.error` and no `DONE` summary is written (arc42 11, risk 7).
+  `.error` with a `FAILED` summary. Its counts are zero, since the counts of the rows before the failure are
+  lost with the failed exchange; those rows are in `claim_audit` (arc42 11, risk 7).
+- If writing the summary itself fails, the file moves to `.error` although its rows were processed.
+- The file name is kept in an exchange property from the start: after the split the counting exchange's
+  headers replace the file's headers, so `CamelFileName` is gone.
 - The summary is stored in claimbridge's database; sending it to the broker is out of scope.

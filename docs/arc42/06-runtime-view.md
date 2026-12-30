@@ -61,7 +61,10 @@ Example of `batch_summary` for a file with 3 rows, one without amount:
 | file_name | status | rows_read | accepted | review | rejected | duplicate | dead_lettered |
 |-----------|--------|-----------|----------|--------|----------|-----------|---------------|
 | claims-2026-12-24.csv | DONE | 3 | 2 | 0 | 1 | 0 | 0 |
- A bad row never stops the
+
+If the file cannot be read or a row fails with a technical error, the file moves to `.error` and gets a
+summary with status `FAILED`, zero counts and the error; rows published before the failure are in
+`claim_audit`. A bad row never stops the
 other rows. Two kinds of bad input are handled differently:
 
 - A row with a wrong **value** (missing amount, unknown policy number format) is a business error: that row

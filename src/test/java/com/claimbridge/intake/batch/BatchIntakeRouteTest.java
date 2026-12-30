@@ -148,6 +148,33 @@ class BatchIntakeRouteTest {
     }
 
     @Test
+    void fileWithBrokenCsvSyntaxGetsAFailedSummary() throws Exception {
+        drop("broken-quote.csv", HEADER, "B-30;POL-12345678;" + RECENT + ";Glas;99,00;\"Fenster");
+
+        awaitFile(INBOX.resolve(".error/broken-quote.csv"));
+        Map<String, Object> summary = summaryOf("broken-quote.csv");
+        assertThat(summary).containsEntry("status", "FAILED").containsEntry("rows_read", 0);
+        assertThat(summary.get("error").toString()).isNotBlank();
+    }
+
+    @Test
+    void rowThatFailsTechnicallyMovesTheFileToErrorWithOneFailedSummary() throws Exception {
+        published.expectedMessageCount(1);
+        jdbc.sql("insert into received_claim (delivery_key, claim_id, received_at, confirmed)"
+                        + " values ('BROKER_FILE:B-40', :claimId, now() + interval '1 hour', false)")
+                .param("claimId", UUID.randomUUID()).update();
+
+        drop("row-fails.csv", HEADER,
+                "B-40;POL-12345678;" + RECENT + ";Glas;99,00;Fenster",
+                "B-41;POL-12345678;" + RECENT + ";Glas;99,00;Fenster");
+
+        awaitFile(INBOX.resolve(".error/row-fails.csv"));
+        published.assertIsSatisfied();
+        assertThat(publishedByReference()).containsOnlyKeys("B-41");
+        assertThat(summaryOf("row-fails.csv")).containsEntry("status", "FAILED");
+    }
+
+    @Test
     void readsFileWithByteOrderMark() throws Exception {
         published.expectedMessageCount(1);
 

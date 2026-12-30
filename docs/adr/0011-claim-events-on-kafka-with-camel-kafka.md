@@ -22,6 +22,9 @@ after publishing, ADR 0009).
 - **Header `X-Correlation-Id`** carries the correlation ID (arc42 8.3). Camel headers are not sent.
 - **Synchronous from the claim's point of view:** the pipeline waits for the broker's acknowledgement
   (`acks=all`, idempotent producer). A failed send fails the claim, so the duplicate-check key is released.
+  The send is synchronous (`camel.component.kafka.synchronous: true`): the claim stays on its thread instead
+  of continuing on the Kafka producer's callback thread, which keeps the correlation ID in the logging MDC
+  correct (arc42 8.3).
 - **Retries by the Kafka producer**, not by Camel redelivery: `delivery.timeout.ms` 15 s,
   `max.block.ms` 5 s. A Camel retry would run the whole pipeline again, including the PolicyCore call.
 - The publisher sends a **copy** of the exchange (Content Enricher with "use original"), so the claim stays

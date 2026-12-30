@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuditRoutes extends RouteBuilder {
 
-    private static final String CLAIM = "claimbridge.auditedClaim";
+    private static final String CLAIM = "auditedClaim";
 
     private final ClaimAuditRepository audit;
 

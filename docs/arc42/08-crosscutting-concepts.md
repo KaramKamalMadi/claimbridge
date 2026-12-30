@@ -88,7 +88,7 @@ After validation, the policy check and the router add their own codes:
 | PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage (review, `POLICY_CHECK_PENDING`) |
 | Kafka unavailable | Retries by the Kafka producer: up to 5 s waiting for the broker (`max-block-ms`) plus up to 15 s delivery (`delivery-timeout-ms`), not by Camel ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | The duplicate-check key is released. Broker row: Dead Letter Channel, the row is stored in the table `dead_letter` with its event and the error, the other rows continue and the file moves to `.done`. REST caller: `503` with `Retry-After: 30` and no dead letter, since the caller resends |
 | Database unavailable | Retry with backoff | REST caller gets `503`; the broker file stays in the inbox and is picked up again |
-| Unparsable CSV file (required columns missing) | No retry | File moves to `.error`; `batch_summary` gets a row with status `FAILED` and the error |
+| Unparsable CSV file (required columns missing, broken CSV syntax) | No retry | File moves to `.error`; `batch_summary` gets a row with status `FAILED` and the error |
 
 Rule: business errors are answered, technical errors are retried, nothing is dropped silently.
 
@@ -103,12 +103,15 @@ the right status nor retry.
 - Other request headers are dropped at intake, so they neither come back in the response nor travel with the claim.
   The REST response returns it in the `X-Correlation-Id` header and in the receipt body.
 - The ID travels as a Camel header, is sent as Kafka header and stored in the audit table.
-- `camel-mdc` (`camel.mdc.custom-exchange-headers: X-Correlation-Id`) puts it into the logging MDC for every
-  log line written while Camel routes the claim, also on other threads (Kafka callback, Wire Tap). The
-  default log pattern shows it in brackets: `… [task-1] [corr-123] claim-publisher : Claim … ACCEPTED`.
+- `camel-mdc` (`camel.mdc.custom-exchange-headers: X-Correlation-Id`) puts it into the logging MDC while
+  Camel routes the claim. The default log pattern shows it in brackets:
+  `… [task-1] [corr-123] claim-publisher : Claim … ACCEPTED`. A test checks that the lines of broker rows
+  never carry another claim's ID; for that the Kafka send is synchronous, since camel-mdc does not clean up
+  reliably when routing continues on another thread.
+- Lines that belong to no single claim (startup, reading a file, the file's summary, the Kafka client) have
+  no correlation ID (`[]`). Log lines of the Wire Tap thread (audit) carry the claim's ID.
 - With the profile `json-logs` the console writes JSON (Spring Boot structured logging, ECS format) with the
-  ID as field `X-Correlation-Id`, so a log platform finds every line of one claim. Lines outside a route
-  (startup, Spring, the Kafka client) have no correlation ID.
+  ID as field `X-Correlation-Id`, so a log platform can search the lines of one claim.
 
 The audit trail (`claim_audit`) answers "where is claim X and why?" (scenario T1) with one query:
 
@@ -119,7 +122,8 @@ where correlation_id = 'corr-123';
 ```
 
 It holds every **published** claim. A duplicate is not published again (its first delivery is in the
-audit), a claim that could not be published is in `dead_letter`.
+audit). A broker row that could not be published is in `dead_letter`; a REST claim that could not be
+published was answered with `503` and is in neither table.
 
 ## 8.4 Configuration
 
@@ -176,7 +180,7 @@ Spring Boot Actuator health (including Camel route status), Micrometer metrics i
 
 | Metric | Source | Shows |
 |--------|--------|-------|
-| `camel_exchanges_total`, `camel_exchanges_failed_total`, `camel_exchanges_*_seconds` per `routeId` | `camel-micrometer` route policy | Throughput, errors and processing time per route |
+| `camel_exchanges_total`, `camel_exchanges_failed_total`, `camel_route_policy_seconds` per `routeId` | `camel-micrometer` route policy | Throughput, errors and processing time per route |
 | `claimbridge_claims_published_total{decision}` | publisher | Published claims per decision (accepted, review, rejected) |
 | `jvm_*`, `hikaricp_*` | Spring Boot | Memory, threads, database connection pool |
 
