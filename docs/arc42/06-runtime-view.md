@@ -37,10 +37,9 @@ sequenceDiagram
     participant V as Validation
     participant P as Event publisher
     participant K as Kafka
-    participant S as Batch summary
     participant DB as Database
     B->>I: poll, read claims-2026-12-24.csv
-    B->>B: split into rows, set batchId and batchSize
+    B->>B: split into rows
     loop every row
         B->>V: Claim
         alt valid
@@ -49,16 +48,20 @@ sequenceDiagram
             V->>P: claim as rejected (reason MISSING_AMOUNT)
         end
         P->>K: claims.accepted / claims.review / claims.rejected
-        P->>S: final outcome of the row
+        P-->>B: row finished with its final outcome
+        B->>B: count the outcome
     end
-    S->>DB: all batchSize outcomes received → write counts
+    B->>DB: write batch summary (read, accepted, review, rejected, duplicate, dead-lettered)
     B->>I: move file to .done
 ```
 
-Current state: reading, header check, splitting and per-row validation and routing are built; the
-batch summary (`batchId`, `batchSize`, counts) follows with the Aggregator.
+The batch summary only counts a row after its final outcome is known ([ADR 0012](../adr/0012-batch-summary-from-the-splitter.md)).
+Example of `batch_summary` for a file with 3 rows, one without amount:
 
-The batch summary only receives a row after its final outcome is known. A bad row never stops the
+| file_name | status | rows_read | accepted | review | rejected | duplicate | dead_lettered |
+|-----------|--------|-----------|----------|--------|----------|-----------|---------------|
+| claims-2026-12-24.csv | DONE | 3 | 2 | 0 | 1 | 0 | 0 |
+ A bad row never stops the
 other rows. Two kinds of bad input are handled differently:
 
 - A row with a wrong **value** (missing amount, unknown policy number format) is a business error: that row
@@ -95,7 +98,7 @@ rows go to review and the file moves to `.done`.
 
 ## 6.4 Same claim delivered twice
 
-The duplicate check finds the key `source:externalReference` in `received_claim` and stops the claim; the same reference from the other channel is a different key. For a batch row it reports `duplicate` to the batch summary (with the Aggregator; until then it is logged).
+The duplicate check finds the key `source:externalReference` in `received_claim` and stops the claim; the same reference from the other channel is a different key. For a batch row the batch summary counts it as `duplicate`.
 The REST caller gets `200 OK` with the claim ID of the first delivery; no second event is published.
 
 A claim that was **rejected** after the duplicate check (unknown policy, loss outside the coverage) has

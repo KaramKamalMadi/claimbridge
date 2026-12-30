@@ -105,6 +105,9 @@ class BatchIntakeRouteTest {
         assertThat(claims.values()).allSatisfy(claim -> assertThat(claim.source()).isEqualTo(ClaimSource.BROKER_FILE));
         assertThat(claims.get("B-2").policy().policyNumber()).isEqualTo("POL-87654321");
         awaitFile(INBOX.resolve(".done/good.csv"));
+        assertThat(summaryOf("good.csv")).containsEntry("status", "DONE").containsEntry("rows_read", 2)
+                .containsEntry("accepted", 1).containsEntry("review", 1).containsEntry("rejected", 0)
+                .containsEntry("duplicate", 0).containsEntry("dead_lettered", 0);
     }
 
     @Test
@@ -122,6 +125,8 @@ class BatchIntakeRouteTest {
         assertThat(claims.get("B-3").outcome().decision()).isEqualTo(Decision.ACCEPTED);
         assertThat(claims.get("B-5").outcome().decision()).isEqualTo(Decision.ACCEPTED);
         awaitFile(INBOX.resolve(".done/bad-row.csv"));
+        assertThat(summaryOf("bad-row.csv")).containsEntry("rows_read", 3).containsEntry("accepted", 2)
+                .containsEntry("rejected", 1);
     }
 
     @Test
@@ -133,6 +138,9 @@ class BatchIntakeRouteTest {
 
         awaitFile(INBOX.resolve(".error/wrong-header.csv"));
         published.assertIsSatisfied();
+        Map<String, Object> summary = summaryOf("wrong-header.csv");
+        assertThat(summary).containsEntry("status", "FAILED").containsEntry("rows_read", 0);
+        assertThat(summary.get("error").toString()).contains("expected columns");
     }
 
     @Test
@@ -169,6 +177,8 @@ class BatchIntakeRouteTest {
         awaitFile(INBOX.resolve(".done/second-delivery.csv"));
 
         published.assertIsSatisfied();
+        assertThat(summaryOf("second-delivery.csv")).containsEntry("rows_read", 2).containsEntry("duplicate", 2)
+                .containsEntry("accepted", 0);
     }
 
     @Test
@@ -195,6 +205,7 @@ class BatchIntakeRouteTest {
         published.assertIsSatisfied();
         assertThat(publishedByReference().get("B-13").claimId()).isEqualTo(original);
         awaitFile(INBOX.resolve(".done/in-progress.csv"));
+        assertThat(summaryOf("in-progress.csv")).containsEntry("rows_read", 1).containsEntry("accepted", 1);
     }
 
     @Test
@@ -231,12 +242,19 @@ class BatchIntakeRouteTest {
 
         awaitFile(INBOX.resolve(".done/empty.csv"));
         published.assertIsSatisfied();
+        assertThat(summaryOf("empty.csv")).containsEntry("status", "DONE").containsEntry("rows_read", 0);
     }
 
     private Map<String, Claim> publishedByReference() {
         return published.getReceivedExchanges().stream()
                 .map(exchange -> exchange.getMessage().getBody(Claim.class))
                 .collect(Collectors.toMap(Claim::externalReference, Function.identity()));
+    }
+
+    private Map<String, Object> summaryOf(String fileName) {
+        return jdbc.sql("select status, rows_read, accepted, review, rejected, duplicate, dead_lettered, error"
+                        + " from batch_summary where file_name = ?")
+                .param(fileName).query().singleRow();
     }
 
     private static void drop(String name, String... lines) throws IOException {

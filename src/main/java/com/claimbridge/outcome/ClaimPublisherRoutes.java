@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class ClaimPublisherRoutes extends RouteBuilder {
 
+    public static final String DEAD_LETTERED = "claimbridge.deadLettered";
+
     private static final String TOPIC = "claimbridge.topic";
     private static final String CLAIM = "claimbridge.deadClaim";
 
@@ -51,6 +53,7 @@ public class ClaimPublisherRoutes extends RouteBuilder {
                 .convertBodyTo(String.class)
                 .process(this::storeDeadLetter)
                 .setBody(exchangeProperty(CLAIM))
+                .setProperty(DEAD_LETTERED, constant(true))
                 .log(LoggingLevel.WARN, "Claim ${body.claimId} stored as dead letter: ${exception.message}");
     }
 

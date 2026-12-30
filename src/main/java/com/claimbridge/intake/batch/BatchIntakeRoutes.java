@@ -15,10 +15,14 @@ import org.springframework.stereotype.Component;
 @Component
 public class BatchIntakeRoutes extends RouteBuilder {
 
-    private final DuplicateCheckProperties duplicateCheck;
+    private static final String FILE_NAME = "claimbridge.batchFile";
 
-    public BatchIntakeRoutes(DuplicateCheckProperties duplicateCheck) {
+    private final DuplicateCheckProperties duplicateCheck;
+    private final BatchSummaryRepository summaries;
+
+    public BatchIntakeRoutes(DuplicateCheckProperties duplicateCheck, BatchSummaryRepository summaries) {
         this.duplicateCheck = duplicateCheck;
+        this.summaries = summaries;
     }
 
     @Override
@@ -41,6 +45,8 @@ public class BatchIntakeRoutes extends RouteBuilder {
         onException(InvalidBatchFileException.class)
                 .logStackTrace(false)
                 .logExhausted(false)
+                .process(exchange -> summaries.failed(exchange.getMessage().getHeader(Exchange.FILE_NAME, String.class),
+                        exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage()))
                 .log(LoggingLevel.WARN, "Broker file ${header.CamelFileName} rejected: ${exception.message}");
 
         from("file:{{claimbridge.intake.inbox}}?antInclude=*.csv&antFilterCaseSensitive=false&charset=UTF-8"
@@ -50,12 +56,19 @@ public class BatchIntakeRoutes extends RouteBuilder {
                 .process(BatchIntakeRoutes::stripByteOrderMark)
                 .unmarshal(brokerCsv)
                 .process(BatchIntakeRoutes::checkHeader)
-                .split(body())
+                .setProperty(FILE_NAME, header(Exchange.FILE_NAME))
+                .split(body(), new OutcomeCountStrategy())
                     .bean(BrokerCsvMapper.class, "toClaim")
                     .process(CorrelationId::apply)
                     .to("direct:validation")
                 .end()
-                .log("Broker file ${header.CamelFileName} done");
+                .process(this::writeSummary)
+                .log("Broker file ${exchangeProperty." + FILE_NAME + "} done: ${body}");
+    }
+
+    private void writeSummary(Exchange exchange) {
+        BatchCounts counts = exchange.getMessage().getBody(BatchCounts.class);
+        summaries.done(exchange.getProperty(FILE_NAME, String.class), counts == null ? BatchCounts.none() : counts);
     }
 
     private static void stripByteOrderMark(Exchange exchange) {

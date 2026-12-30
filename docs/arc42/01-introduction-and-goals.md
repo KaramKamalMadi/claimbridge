@@ -21,7 +21,7 @@ checks claims differently. claimbridge puts one integration layer in between.
 | F7 | Decide the outcome: **accepted** (automatic settlement), **review** (manual check) or **rejected**. |
 | F8 | Publish the outcome as an event to Kafka (`claims.accepted`, `claims.review`, `claims.rejected`). |
 | F9 | Keep an audit trail of every claim and its outcome. |
-| F10 | Write one summary per broker file (rows read, accepted, review, rejected, duplicate), based on the final outcome of every row. |
+| F10 | Write one summary per broker file (rows read, accepted, review, rejected, duplicate, dead-lettered), based on the final outcome of every row. |
 
 Routing rules (F7):
 

@@ -16,3 +16,4 @@ New ADR: copy [`template.md`](template.md), take the next number, status `propos
 | [0009](0009-own-idempotent-repository-with-first-claim-id.md) | Own idempotent repository that keeps the first claim ID | accepted |
 | [0010](0010-policycore-resilience-with-camel-circuit-breaker.md) | PolicyCore resilience with the Camel Circuit Breaker EIP and Resilience4j | accepted |
 | [0011](0011-claim-events-on-kafka-with-camel-kafka.md) | Claim events on Kafka with Camel Kafka | accepted |
+| [0012](0012-batch-summary-from-the-splitter.md) | Batch summary from the Splitter's aggregation strategy | accepted |

@@ -61,6 +61,8 @@ class KafkaOutageTest {
         assertThat(deadLetters.getFirst().get("payload").toString()).contains("\"externalReference\": \"K-1\"");
         assertThat(deadLetters.getFirst().get("error").toString()).isNotBlank();
         assertThat(receivedKeys("BROKER_FILE:K-1")).isZero();
+        assertThat(jdbc.sql("select rows_read, dead_lettered from batch_summary where file_name = 'kafka-down.csv'")
+                .query().singleRow()).containsEntry("rows_read", 2).containsEntry("dead_lettered", 2);
     }
 
     @Test

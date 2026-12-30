@@ -88,7 +88,7 @@ After validation, the policy check and the router add their own codes:
 | PolicyCore returns a policy without status or coverage start | No retry (the same answer would come again) | `UnexpectedPolicyDataException`; handled like an outage (review, `POLICY_CHECK_PENDING`) |
 | Kafka unavailable | Retries by the Kafka producer: up to 5 s waiting for the broker (`max-block-ms`) plus up to 15 s delivery (`delivery-timeout-ms`), not by Camel ([ADR 0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md)) | The duplicate-check key is released. Broker row: Dead Letter Channel, the row is stored in the table `dead_letter` with its event and the error, the other rows continue and the file moves to `.done`. REST caller: `503` with `Retry-After: 30` and no dead letter, since the caller resends |
 | Database unavailable | Retry with backoff | REST caller gets `503`; the broker file stays in the inbox and is picked up again |
-| Unparsable CSV file | No retry | File moves to `.error`, summary records the failure |
+| Unparsable CSV file (required columns missing) | No retry | File moves to `.error`; `batch_summary` gets a row with status `FAILED` and the error |
 
 Rule: business errors are answered, technical errors are retried, nothing is dropped silently.
 

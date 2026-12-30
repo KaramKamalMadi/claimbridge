@@ -7,7 +7,7 @@
 | Neighbour | Input to claimbridge | Output from claimbridge |
 |-----------|----------------------|-------------------------|
 | Partner system | One claim per request (JSON) | Receipt with claim ID, or validation errors (HTTP 400) |
-| Insurance broker | CSV file with many claims | Per-file summary (rows read, accepted, review, rejected) |
+| Insurance broker | CSV file with many claims | Per-file summary (rows read, accepted, review, rejected, duplicate, dead-lettered), stored in `batch_summary`; sending it to the broker is out of scope |
 | PolicyCore | Policy data: holder, status, coverage period, product | Policy lookup by policy number |
 | Kafka → Claims handling system | – | `claims.accepted` |
 | Kafka → Review workbench | – | `claims.review` with the reason for review |

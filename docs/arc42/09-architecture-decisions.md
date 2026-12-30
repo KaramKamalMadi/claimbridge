@@ -15,3 +15,4 @@ Decisions are recorded as ADRs in [`docs/adr`](../adr/README.md).
 | [0009](../adr/0009-own-idempotent-repository-with-first-claim-id.md) | Own idempotent repository that keeps the first claim ID | accepted |
 | [0010](../adr/0010-policycore-resilience-with-camel-circuit-breaker.md) | Timeout, retry and circuit breaker around PolicyCore; review as fallback | accepted |
 | [0011](../adr/0011-claim-events-on-kafka-with-camel-kafka.md) | One Kafka topic per decision, canonical claim as JSON, key = claim ID | accepted |
+| [0012](../adr/0012-batch-summary-from-the-splitter.md) | Batch summary from the Splitter's aggregation strategy instead of a separate Aggregator | accepted |
